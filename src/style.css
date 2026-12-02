@@ -842,3 +842,17 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   #shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(2, 4.2em); }
   #shared-list .card > div { grid-column: auto; }
 }
+/* Every word of a shared card shows: the text wraps, never ends in "…". The buttons stand one over the other in a
+   narrow column at the right (two columns for one's own map, with rename and take down). */
+#shared-list .card { grid-template-columns: minmax(0, 1fr) 4.6em; }
+#shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.6em); }
+#shared-list .card:not(:has(> button:nth-of-type(3))) > button { grid-row: auto; align-self: stretch; }
+#shared-list .card > div span, #shared-list .card small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: keep-all; }
+#shared-list .card small { white-space: pre-line; }
+#shared-list .card .map-stats { flex-wrap: wrap; overflow: visible; }
+#shared-list .card { gap: 3px 6px; padding: 5px 8px; }
+#shared-list .card.is-new, #shared-list .card.is-best, #shared-list .card.is-hot { padding-top: 13px; }
+#shared-list .card > div span { line-height: 1.25; }
+#shared-list .card small, #shared-list .card .map-stats { line-height: 1.3; }
+#shared-list .card > button { min-height: 27px; }
+#shared-list > .feed-head { margin: 0 0 -3px; }

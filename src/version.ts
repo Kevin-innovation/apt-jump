@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.7.4', date: '2026-12-02', title: '공유 맵 카드 다듬기',
+    notes: [
+      '맵 이름과 정보가 「…」로 잘리지 않고 모두 보이게 (길면 줄바꿈)',
+      '플레이 · 기록 버튼을 오른쪽에 위아래로, 한 페이지 10개는 그대로',
+    ],
+  },
+  {
     version: '3.7.3', date: '2026-12-02', title: '공유 맵 한눈에',
     notes: [
       '공유 맵을 2열로: 첫 페이지는 BEST! · HOT과 최신 맵 8개, 다음 페이지부터 10개씩',
