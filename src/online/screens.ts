@@ -651,8 +651,11 @@ export class OnlineScreens {
     buttons.push(...play);
     // Who made it, and apart from that, who holds its record: never read as one person.
     const holder = m.bestBy ? ` ${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
-    // One short line: who made it, how long, and the record with who holds it (all of it on hover).
-    const card = mapCard(m.title, `${m.author}${m.mine ? '(나)' : ''} · ${m.segments}구간 · ${m.best === null ? '완주 기록 없음' : `최단 ${timeText(m.best)}${holder}`}`, buttons);
+    // One line where it fits, wrapping where it doesn't (never cut short): who made it, how long, the record and who holds it.
+    // Each part held together (no-break spaces), the dot kept at the end of a line, so a wrap falls only between parts.
+    const keep = (t: string) => t.replaceAll(' ', '\u00a0');
+    const parts = [`${m.author}${m.mine ? '(나)' : ''}`, `${m.segments}구간`, m.best === null ? '완주 기록 없음' : `최단 ${timeText(m.best)}`, ...(holder ? [holder.trim()] : [])];
+    const card = mapCard(m.title, parts.map(keep).join('\u00a0· '), buttons);
     card.dataset.mapId = m.id;
     card.firstElementChild!.append(playStats(m));
     // For a day: UPDATE after its content changed (so its times began again with the maker's), else NEW after it was
