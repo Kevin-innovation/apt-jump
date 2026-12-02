@@ -819,3 +819,26 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   #editor .ed-form { grid-template-columns: 1fr; }
   #editor:not(.tab-form) .ed-form, #editor.tab-form #ed-tools { display: none; }
 }
+
+/* Shared maps: ten to a page in two columns, each card two lines with its buttons small at the right. */
+#maps #shared-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-content: start; width: min(960px, 100%); }
+#shared-list > .feed-head, #shared-list > .more, #shared-list > p { grid-column: 1 / -1; }
+#shared-list > .feed-head { margin: 2px 0 -2px; font-size: .85em; }
+#shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); grid-template-rows: auto auto; gap: 4px 6px; padding: 6px 8px; min-height: 0; }
+#shared-list .card.is-new, #shared-list .card.is-best, #shared-list .card.is-hot { padding-top: 14px; }
+#shared-list .card > div { grid-row: 1 / span 2; }
+#shared-list .card > .slot { display: none; }
+#shared-list .card > button { min-height: 30px; padding: 0 .2em; font-size: .78em; }
+/* Another player's map has only play and times: side by side, the card's full height. */
+#shared-list .card:not(:has(> button:nth-of-type(3))) > button { grid-row: 1 / span 2; align-self: center; }
+#shared-list .card > div span { font-size: .95em; line-height: 1.3; }
+#shared-list .card small { display: block; font-size: .74em; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#shared-list .card .map-stats { flex-wrap: nowrap; column-gap: .8em; font-size: .72em; line-height: 1.35; overflow: hidden; }
+#shared-list .card .map-stats > .rate { margin-left: 0; }
+#shared-list .card-tags .new-tag, #shared-list .best-tag, #shared-list .hot-tag, #shared-list .update-tag { font-size: 10px; line-height: 14px; }
+/* A phone: one column, still compact. */
+@media (max-width: 640px) {
+  #maps #shared-list { grid-template-columns: minmax(0, 1fr); }
+  #shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(2, 4.2em); }
+  #shared-list .card > div { grid-column: auto; }
+}

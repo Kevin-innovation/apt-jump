@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.7.3', date: '2026-12-02', title: '공유 맵 한눈에',
+    notes: [
+      '공유 맵을 2열로: 첫 페이지는 BEST! · HOT과 최신 맵 8개, 다음 페이지부터 10개씩',
+      '맵 카드를 세 줄로 간추림 (제작자 · 구간 · 최단 기록 / 플레이 · 완주 · 완주율), 버튼은 오른쪽에 작게',
+    ],
+  },
+  {
     version: '3.7.2', date: '2026-11-28', title: 'BEST! · HOT',
     notes: [
       '공유 맵의 BEST!는 누적 플레이가 가장 많은 맵, HOT은 그다음으로 많은 맵에 (동률이면 모두)',

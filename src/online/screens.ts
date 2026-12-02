@@ -29,8 +29,11 @@ function runnerPicture(id: string | undefined): HTMLImageElement {
   return img;
 }
 /** How many maps the latest view opens with, how many each press adds, and cards asked for per call. */
-const FEED_FIRST = 3;
-const FEED_MORE = 5;
+/** The latest view: two pages ready at first (the badge holders and 8 on the first, 10 on the next), then 10 more. */
+const FEED_FIRST = 18;
+const FEED_MORE = 10;
+/** Maps on a page of the shared list, in two columns: headings and the button for more don't count. */
+const MAPS_PER_PAGE = 10;
 const CARD_BATCH = 20;
 const emptyLatest = () => ({
   loaded: [] as SharedMapInfo[], featured: [] as SharedMapInfo[], best: new Set<string>(), hot: new Set<string>(),
@@ -41,6 +44,7 @@ function heading(text: string): HTMLElement {
   const h = document.createElement('h3');
   h.className = 'feed-head';
   h.textContent = text;
+  h.dataset.extra = '1';
   return h;
 }
 /** The shared list's orders: each press of the button moves to the next. */
@@ -88,7 +92,7 @@ function playStats(m: SharedMapInfo): HTMLElement {
   const row = document.createElement('div');
   row.className = 'map-stats';
   row.title = '3.7.1부터 센 값이에요';
-  for (const [cls, text] of [['starts', `누적 플레이 ${num(started)}회`], ['done', `누적 완주 ${num(done)}회`], ['rate', `완주율 ${started ? `${Math.floor((done / started) * 100)}%` : '-'}`]] as const) {
+  for (const [cls, text] of [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`], ['rate', `완주율 ${started ? `${Math.floor((done / started) * 100)}%` : '-'}`]] as const) {
     const s = document.createElement('span');
     s.className = cls;
     s.textContent = text;
@@ -148,7 +152,7 @@ export class OnlineScreens {
   /** The weekly board and a map's times, a page at a time. */
   private rankPages = new Pager($('rank-list'), $('rank-pager'), 10);
   private timePages = new Pager($('mt-list'), $('mt-pager'), 10);
-  private sharedPages = new Pager($('shared-list'), $('shared-pager'));
+  private sharedPages = new Pager($('shared-list'), $('shared-pager'), MAPS_PER_PAGE);
   private sharedItems: HTMLElement[] = [];
   /** The latest view: every map read so far in list order, the badge holders' cards, and how far the feed is open. */
   private latest = emptyLatest();
@@ -525,6 +529,7 @@ export class OnlineScreens {
       const more = document.createElement('button');
       more.type = 'button';
       more.className = 'more';
+      more.dataset.extra = '1';
       more.textContent = `${FEED_MORE}개 더 보기`;
       more.addEventListener('click', () => { more.disabled = true; void this.openMore(more); });
       items.push(more);
@@ -565,6 +570,7 @@ export class OnlineScreens {
         const more = document.createElement('button');
         more.type = 'button';
         more.className = 'more';
+        more.dataset.extra = '1';
         more.textContent = '공유 맵 더 불러오기';
         more.addEventListener('click', () => { more.disabled = true; void this.page(r.continueCursor, ticket); });
         items.push(more);
@@ -645,8 +651,8 @@ export class OnlineScreens {
     buttons.push(...play);
     // Who made it, and apart from that, who holds its record: never read as one person.
     const holder = m.bestBy ? ` ${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
-    // Two short lines, never cut: who made it, then the record and who holds it.
-    const card = mapCard(m.title, `제작 ${m.author} · 구간 ${m.segments}개${m.mine ? ' · 내 맵' : ''}\n${m.best === null ? '아직 완주 기록 없음' : `최단 ${timeText(m.best)} ·${holder}`}`, buttons);
+    // One short line: who made it, how long, and the record with who holds it (all of it on hover).
+    const card = mapCard(m.title, `${m.author}${m.mine ? '(나)' : ''} · ${m.segments}구간 · ${m.best === null ? '완주 기록 없음' : `최단 ${timeText(m.best)}${holder}`}`, buttons);
     card.dataset.mapId = m.id;
     card.firstElementChild!.append(playStats(m));
     // For a day: UPDATE after its content changed (so its times began again with the maker's), else NEW after it was
