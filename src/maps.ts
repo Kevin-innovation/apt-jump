@@ -232,6 +232,13 @@ const seg = (w: number, gap: number, items: MapItem[] = [], more: Partial<Segmen
 const row = (t: ItemType, from: number, n: number, y: number, step = 2): MapItem[] =>
   Array.from({ length: n }, (_, i) => ({ t, x: from + i * step, y }));
 
+/** Titles a map gets when its maker never named it. */
+const UNTITLED = new Set(['새 맵', '이름 없는 맵']);
+/** The title to show: an unnamed map goes by its maker's name, e.g. 「HSW의 맵」. */
+export function shownTitle(title: string, author: string | null | undefined): string {
+  return UNTITLED.has(title.trim()) && author ? `${author}의 맵` : title;
+}
+
 export function blankMap(): GameMap {
   return {
     format: MAP_FORMAT, version: MAP_VERSION, title: '새 맵', pace: { base: 118, gain: 60 },

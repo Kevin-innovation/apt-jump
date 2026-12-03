@@ -197,3 +197,11 @@ describe('newer pieces in made maps', () => {
     expect(parseMap(JSON.stringify(m)).map).toEqual(m);
   });
 });
+
+it('calls an unnamed map after its maker, and leaves a named one as it is', async () => {
+  const { shownTitle } = await import('../src/maps');
+  expect(shownTitle('새 맵', '박도현1')).toBe('박도현1의 맵');
+  expect(shownTitle('이름 없는 맵', 'HSW')).toBe('HSW의 맵');
+  expect(shownTitle('가시맵', 'HSW')).toBe('가시맵');
+  expect(shownTitle('새 맵', null)).toBe('새 맵');
+});

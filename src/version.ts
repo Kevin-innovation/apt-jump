@@ -6,6 +6,10 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.7.6', date: '2026-12-03', title: '맵 이름 · 제작자와 1등 구분',
+    notes: ['제목을 정하지 않은 맵은 「제작자의 맵」으로 표시 (예: HSW의 맵)', '맵 카드에 「제작 ○○ · 1등 ○○ 기록」으로 제작자와 1등을 구분'],
+  },
+  {
     version: '3.7.5', date: '2026-12-02', title: '공유 맵 카드 더 간결하게',
     notes: ['맵 카드에서 구간 수를 빼고 「제작자 · 최단 기록 · 기록 보유자」 한 줄로', '플레이 · 기록 버튼을 더 작게 위아래로'],
   },
