@@ -6,6 +6,10 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.8.3', date: '2026-12-03', title: '콤보 상자 고정',
+    notes: ['콤보 상자 크기를 고정해 숫자 · 배율 · 피버가 바뀌어도 흔들리지 않게', '⏳ 아이콘 색 수정, 두 게이지 시작점 맞춤, 피버 중에는 「x2 8초」처럼 짧게'],
+  },
+  {
     version: '3.8.2', date: '2026-12-03', title: '도로 충돌 수정 · 콤보 상자 정리',
     notes: [
       '도로에 떨어진 뒤 다가오는 첫 차와 부딪혀도 살던 문제 수정: 착지하는 순간 겹친 차만 통과해요 (반투명으로 표시)',

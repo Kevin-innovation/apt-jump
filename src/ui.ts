@@ -1,5 +1,5 @@
 import { drawPower, powerColor } from './art';
-import { COMBO_TIME, FEVER_COMBO, FEVER_MULTS, FEVER_NAMES, FEVER_TIME, SAVED_COMBO, type Game } from './game';
+import { COMBO_TIME, FEVER_COMBO, FEVER_MULTS, FEVER_TIME, SAVED_COMBO, type Game } from './game';
 import { LAP_EVENT_NAMES, LAP_EVENT_TEXT } from './progression';
 import { POWER_KINDS, POWER_NAMES, POWER_TEXT, POWER_TIME, type PowerKind } from './items';
 import { medalFor, missionText, nextMedal } from './missions';
@@ -303,11 +303,11 @@ export class UI {
       saves.querySelectorAll('i').forEach((i, n) => i.classList.toggle('on', n < g.comboSaves));
       saves.hidden = g.comboSaves === 0;
     }
-    this.hidden('fever', !gauge);
+    // The fever's row keeps its place (dimmed until 10 combo), so the box never changes size.
+    this.el('fever').classList.toggle('idle', !gauge);
     this.el('fever').classList.toggle('on', fever);
-    // A running fever shows its stage and, until the last, how close the next one is.
-    const next = fever && g.feverLevel < FEVER_MULTS.length - 1 ? ` ▲${Math.floor(Math.min(1, g.fever) * 100)}%` : '';
-    this.text('fever-label', fever ? `${FEVER_NAMES[g.feverLevel]} x${FEVER_MULTS[g.feverLevel]} ${Math.ceil(g.feverTime)}초${next}` : '피버');
+    // Short, so the bar starts where the combo's does: the stage shows in the frame's colours and the banner.
+    this.text('fever-label', fever ? `x${FEVER_MULTS[g.feverLevel]} ${Math.ceil(g.feverTime)}초` : '피버');
     this.el('fever').dataset.level = String(fever ? g.feverLevel : 0);
     this.style('fever-bar', 'transform', `scaleX(${fever ? g.feverTime / FEVER_TIME : Math.min(1, g.fever)})`);
   }

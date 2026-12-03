@@ -884,3 +884,13 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #fever { display: grid; }
 #fever[hidden] { display: none; }
 #slide-note, #update-badge { font-size: calc(var(--u) * .78); padding: .2em .8em; }
+/* The combo box keeps one size whatever it says: a fixed width, both rows always there, the bars starting at the
+   same place. Numbers in even widths so they don't jostle. */
+#combo { box-sizing: border-box; width: 13.5em; min-height: 0; }
+#combo .combo-line { font-variant-numeric: tabular-nums; }
+#combo .gauge { grid-template-columns: 1em 3.8em minmax(0, 1fr); }
+#combo .gauge > span { overflow: hidden; text-align: left; font-variant-numeric: tabular-nums; }
+#combo .gi-time { fill: #ffd85a; }
+#fever.idle { opacity: .35; }
+#fever.idle .bar i { transform: scaleX(0) !important; }
+#combo .gauge, #combo #fever { justify-self: stretch; width: 100%; margin: 0; box-sizing: border-box; }
