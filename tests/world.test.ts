@@ -59,7 +59,8 @@ describe('generation', () => {
       lines += r.lines.length;
       coins += r.coins.length;
     }
-    expect(tanks).toBeGreaterThan(20);
+    // Set pieces are bare, and the first district is built gently whatever it is, so a little fewer than before.
+    expect(tanks).toBeGreaterThan(15);
     expect(lines).toBeGreaterThan(20);
     expect(coins).toBeGreaterThan(200);
   });

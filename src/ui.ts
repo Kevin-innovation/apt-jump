@@ -11,7 +11,9 @@ import type { SaveFile } from './storage';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 export type ScreenName = 'title' | 'pause' | 'result' | 'settings' | 'credits' | 'maps' | 'editor' | 'ranking' | 'account' | 'admin' | 'maptimes' | 'items' | 'welcome' | 'achievements' | 'notes' | 'shop' | 'daily';
-export type Act = 'start' | 'resume' | 'restart' | 'home' | 'settings' | 'credits' | 'back' | 'mute' | 'music' | 'sfx' | 'shake'
+/** The comfortable view as chosen, or as the device asks (reduced motion) until one chooses. */
+export const comfortOn = (s: { comfort?: boolean }): boolean => s.comfort ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+export type Act = 'start' | 'resume' | 'restart' | 'home' | 'settings' | 'credits' | 'back' | 'mute' | 'music' | 'sfx' | 'shake' | 'comfort'
   | 'maps' | 'ranking' | 'achievements' | 'account' | 'admin' | 'logout' | 'items' | 'notes' | 'shop' | 'daily' | 'signup' | 'login' | 'guest' | 'newmap' | 'import' | 'ed-back' | 'ed-save' | 'ed-test';
 const SCREENS: ScreenName[] = ['title', 'pause', 'result', 'settings', 'credits', 'maps', 'editor', 'ranking', 'account', 'admin', 'maptimes', 'items', 'welcome', 'achievements', 'notes', 'shop', 'daily'];
 const GOAL_NAMES = { coins: '동전', perfects: '퍼펙트', stomps: '밟기', risks: '위험' } as const;
@@ -227,6 +229,7 @@ export class UI {
     set('music', `음악: ${VOLUME[s.music]}`);
     set('sfx', `효과음: ${VOLUME[s.sfx]}`);
     set('shake', `화면 흔들림: ${s.shake ? '켜짐' : '꺼짐'}`);
+    set('comfort', `편안한 화면: ${comfortOn(s) ? '켜짐' : '꺼짐'}`);
     const mute = $('btn-mute');
     mute.setAttribute('aria-label', s.muted ? '소리 켜기' : '음소거');
     mute.innerHTML = `<svg viewBox="0 0 8 8">${SPEAKER}${s.muted ? CROSS : WAVES}</svg>`;

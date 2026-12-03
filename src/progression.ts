@@ -58,7 +58,8 @@ export function cityPlan(seed: number): CityPlan {
     let o = orders.get(lap);
     if (o) return o;
     const rng = new Rng(mixSeed(seed, 1000 + lap));
-    if (lap === 1) o = [0, ...shuffle([1, 2, 3, 4], rng)];
+    // Any district may open the city; the first is built as gently as the housing estate (world.ts), whatever it looks like.
+    if (lap === 1) o = shuffle([0, 1, 2, 3, 4], rng);
     else {
       o = shuffle([0, 1, 2, 3, 4], rng);
       if (o[0] === order(lap - 1)[DISTRICT_COUNT - 1]) [o[0], o[1]] = [o[1]!, o[0]!];

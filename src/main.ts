@@ -23,7 +23,7 @@ import { SEGMENT } from './world';
 import { STEP, type JumpInput } from './physics';
 import { Renderer } from './render';
 import { SaveFile } from './storage';
-import { UI, type Act, type ScreenName } from './ui';
+import { comfortOn, UI, type Act, type ScreenName } from './ui';
 
 export type Phase = 'title' | 'playing' | 'countdown' | 'paused' | 'dying' | 'result' | 'editor' | 'issuing';
 /** What is being played, so a restart repeats it and scores never mix. */
@@ -55,6 +55,8 @@ let mode: Mode = { kind: 'endless' };
 let game = new Game(DEMO_SEED);
 let demo = new Bot();
 let acc = 0;
+/** Where the runner was before the latest step, and of which game: the picture is drawn between the two. */
+let before = { game: null as Game | null, x: 0, y: 0 };
 let last = performance.now();
 let phaseAt = last;
 /** Screen that settings or credits return to. */
@@ -446,11 +448,13 @@ function act(a: Act): void {
     case 'music': s.music = (s.music + 1) % 4; break;
     case 'sfx': s.sfx = (s.sfx + 1) % 4; break;
     case 'shake': s.shake = !s.shake; break;
+    case 'comfort': s.comfort = !comfortOn(s); break;
   }
-  if (a === 'mute' || a === 'music' || a === 'sfx' || a === 'shake') {
+  if (a === 'mute' || a === 'music' || a === 'sfx' || a === 'shake' || a === 'comfort') {
     save.save();
     audio.apply();
     view.shakeOn = s.shake;
+    view.comfort = comfortOn(s);
     ui.refresh();
   }
   audio.play('ui');
@@ -674,6 +678,7 @@ function simulate(dt: number, next: () => JumpInput): void {
   acc = Math.min(acc + dt, 0.25);
   while (acc >= STEP) {
     acc -= STEP;
+    before = { game, x: game.player.x, y: game.player.y };
     const j = next();
     if (phase === 'playing') ranked?.recorder.add(j);
     game.step(j);
@@ -748,7 +753,13 @@ function frame(now: number): void {
   audio.tempo = (1 + Math.min(0.42, Math.min(0.25, (game.level - 1) * 0.022) + (game.gear - 1) * 0.03 + (game.golden ? 0.06 : 0))) * (game.player.boostTime > 0 ? 1.12 : 1);
   audio.night = view.nightAt(game.distance);
   audio.mood = phase === 'title' ? 'none' : game.lapEvent;
-  view.draw(game, phase === 'paused' || phase === 'countdown' ? 0 : dt, phase === 'playing' || phase === 'title');
+  // Drawn a share of a step behind, between the last two steps, so a screen faster than the game's 120 steps a second
+  // (90, 120, 144 Hz) scrolls evenly instead of in uneven jumps. Only the picture: the run itself is untouched.
+  const p = game.player, x = p.x, y = p.y;
+  const smooth = before.game === game && (phase === 'playing' || phase === 'title') && Math.abs(x - before.x) < 40;
+  if (smooth) { const k = acc / STEP; p.x = before.x + (x - before.x) * k; p.y = before.y + (y - before.y) * k; }
+  try { view.draw(game, phase === 'paused' || phase === 'countdown' ? 0 : dt, phase === 'playing' || phase === 'title'); }
+  finally { p.x = x; p.y = y; }
   test?.frame();
 }
 
@@ -759,6 +770,7 @@ addEventListener('resize', () => { dpr = devicePixelRatio; view.resize(); });
 setInterval(() => { if (dpr !== devicePixelRatio) { dpr = devicePixelRatio; view.resize(); } }, 1000);
 
 view.shakeOn = save.data.shake;
+view.comfort = comfortOn(save.data);
 applyQuality();
 
 // Online is optional: without an address, or if it can't load, the game is complete as it is.

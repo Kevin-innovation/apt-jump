@@ -1,4 +1,4 @@
-import { baseSpeed, CEILING, DEFAULT_PACE, ease, gearFactor, jumpHeightAt, jumpReach, jumpTime, PX_PER_M, roofEnd } from './physics';
+import { baseSpeed, CEILING, DEFAULT_PACE, ease, wave, gearFactor, jumpHeightAt, jumpReach, jumpTime, PX_PER_M, roofEnd } from './physics';
 import { cityPlan, districtAt, inGolden, lapEvent, type CityPlan, type DistrictKind, type LapEvent } from './progression';
 import { POWER_KINDS, type Power, type PowerKind } from './items';
 import { mixSeed, Rng } from './rng';
@@ -99,6 +99,8 @@ export function enemyChance(x: number): number {
 
 /** No gap asks for more of a single jump than this. */
 export const MAX_GAP_RATIO = 0.88;
+/** Set pieces (stairs, long jumps, coin waves) start here (300 m). */
+const PIECE_START = 4800;
 
 /** How a district builds: factors and additions on the plain city. */
 interface Profile {
@@ -131,7 +133,8 @@ function zoneAt(x: number, plan: CityPlan) {
   const surge = !rest && d.progress >= 0.5;
   // Each lap presses harder, up to the fifth.
   return {
-    profile: PROFILES[d.kind], kind: d.kind, rest, surge, lap: Math.min(0.12, (d.lap - 1) * 0.03), event: lapEvent(d.lap, plan) as LapEvent,
+    // The run's first district keeps the housing estate's gentle build, whichever district it is.
+    profile: d.index === 0 ? PROFILES.residential : PROFILES[d.kind], kind: d.kind, rest, surge, lap: Math.min(0.12, (d.lap - 1) * 0.03), event: lapEvent(d.lap, plan) as LapEvent,
     golden: inGolden(Math.max(0, (x - 60) / PX_PER_M)),
   };
 }
@@ -179,6 +182,12 @@ export class World implements City {
   private sinceDiamond = 0;
   private sincePower = 0;
   private sinceRoute = 0;
+  /**
+   * A short set piece under way, and roofs since the last: a stair up or down (three short hops), a long jump, or a
+   * roof with a wave of coins. They break the rhythm of the plain city now and then.
+   */
+  private piece: { kind: 'up' | 'down' | 'long' | 'wave'; left: number } | null = null;
+  private sincePiece = 0;
   /** Item kinds still to deal: each comes round once before any comes again. */
   private bag: PowerKind[] = [];
   /** Scaffolds still to build over the current road, and the roof that owns it. */
@@ -235,7 +244,12 @@ export class World implements City {
     const overRoad = this.scaffolds > 0 || this.roadOwner !== null;
     const z = zoneAt(edge, this.plan);
     if (z.golden && !overRoad) { this.goldenGap(r, edge); return; }
-    let dy = Math.round(this.rng.range(-MAX_RISE, MAX_DROP) * (0.45 + 0.55 * d) * z.profile.rise * (z.rest ? 0.5 : 1));
+    let dy = Math.round(this.rng.range(-MAX_RISE, MAX_DROP) * (0.65 + 0.35 * d) * z.profile.rise * (z.rest ? 0.5 : 1));
+    // A stair keeps climbing or falling, a long jump stays level or drops a little.
+    const piece = !overRoad ? this.piece : null;
+    if (piece?.kind === 'up') dy = -Math.round(this.rng.range(24, MAX_RISE));
+    else if (piece?.kind === 'down') dy = Math.round(this.rng.range(28, MAX_DROP));
+    else if (piece?.kind === 'long') dy = Math.round(this.rng.range(0, 20));
     dy = Math.max(-MAX_RISE, Math.min(MAX_DROP, dy));
     if (overRoad) dy = Math.round(this.rng.range(-18, 18)); // keep scaffolds clear of the street
     if (r.y + dy < -80) dy = Math.abs(dy);
@@ -246,7 +260,18 @@ export class World implements City {
     const reach = jumpReach(speed, dy);
     const share = ratio + z.profile.gap + z.lap + (z.rest ? -0.08 : z.surge ? 0.04 : 0);
     r.nextDy = dy;
-    r.gap = Math.max(overRoad ? 70 : 26, Math.min(Math.floor(reach * MAX_GAP_RATIO), Math.round(reach * share)));
+    // A stair's steps are short hops; a long jump is as wide as is still fair.
+    const want = piece?.kind === 'long' ? 0.84 : piece?.kind === 'up' || piece?.kind === 'down' ? Math.min(share, 0.55) : share;
+    r.gap = Math.max(overRoad ? 70 : 26, Math.min(Math.floor(reach * MAX_GAP_RATIO), Math.round(reach * want)));
+    if (piece && piece.kind !== 'wave') {
+      // Coins show the way over every gap of a piece; a long jump's arc is gold with a diamond at the top.
+      const T = jumpTime(dy), long = piece.kind === 'long';
+      for (let i = 0; i < 5; i++) {
+        const t = T * (0.12 + (0.76 * i) / 4);
+        this.coin(r, edge - 8 + speed * t * Math.min(1, want + 0.15), r.y - jumpHeightAt(t) - 6, long ? (i === 2 ? 'diamond' : 'gold') : 'coin');
+      }
+      return;
+    }
     // Now and then a drone hovers low in the middle of a modest gap, to be stomped across.
     const hover = !overRoad && !z.rest && edge >= ENEMY_START && r.gap >= 44 && r.gap <= reach * 0.72 && this.rng.chance(0.3 * ease(edge - ENEMY_START, 6000));
     if (hover) r.enemies.push({
@@ -471,6 +496,27 @@ export class World implements City {
       this.maybePower(marked);
       this.planGap(marked);
       this.roofs.push(marked);
+      return;
+    }
+    if (!this.piece && x >= PIECE_START && !z.rest && !this.roadOwner && ++this.sincePiece >= 10 && this.rng.chance(0.3)) {
+      const kind = (['up', 'down', 'long', 'wave'] as const)[this.rng.int(0, 3)]!;
+      this.piece = { kind, left: kind === 'up' || kind === 'down' ? 3 : 1 };
+      this.sincePiece = 0;
+    }
+    if (this.piece) {
+      const piece = this.piece;
+      // A stair's steps are short and bare; a long jump's take-off and a wave roof are clear runs.
+      const step = piece.kind === 'up' || piece.kind === 'down';
+      const r = this.blank(x, Math.round(speed * (step ? this.rng.range(0.85, 1.15) : this.rng.range(1.8, 2.3))), y);
+      if (piece.kind === 'wave') {
+        // A wave of coins over the roof, worked out without sin so every engine builds the same city.
+        for (let cx = 24; cx < r.w - 24; cx += 16) this.coin(r, x + cx, y - 14 - Math.round(12 * (1 + wave(cx / 160))));
+      }
+      this.closeRoad(r);
+      this.maybePower(r);
+      this.planGap(r);
+      this.roofs.push(r);
+      if (--piece.left <= 0) this.piece = null;
       return;
     }
     const w = Math.round(speed * this.rng.range(1.2 - 0.2 * d, 2.3 - 0.7 * d) * z.profile.width * (z.rest ? 1.2 : 1));

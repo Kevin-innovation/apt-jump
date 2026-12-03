@@ -3,6 +3,8 @@ export interface Save {
   /** Slides made in endless runs, all told: the hint to slide stops after a few. */
   slides: number;
   music: number; sfx: number; muted: boolean; shake: boolean;
+  /** The comfortable view; absent until chosen, when the device's reduced-motion setting decides. */
+  comfort?: boolean;
 }
 export const DEFAULTS: Readonly<Save> = { best: 0, bestDistance: 0, runs: 0, slides: 0, music: 2, sfx: 2, muted: false, shake: true };
 const KEY = 'apt-jump.v1';
@@ -22,6 +24,7 @@ export function parseSave(raw: string): Save {
     best: count(o.best, 0), bestDistance: count(o.bestDistance, 0), runs: count(o.runs, 0), slides: count(o.slides, 0),
     music: count(o.music, DEFAULTS.music, 3), sfx: count(o.sfx, DEFAULTS.sfx, 3),
     muted: flag(o.muted, false), shake: flag(o.shake, true),
+    ...(typeof o.comfort === 'boolean' ? { comfort: o.comfort } : {}),
   };
 }
 
