@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.8.4', date: '2026-12-03', title: '가운데 안내 글자 없앰',
+    notes: [
+      '피버 · 기어 · 미션 완료 같은 안내가 화면 가운데를 가리지 않게 모두 없앴어요 (테두리 색 · HUD · 효과음으로 알려요)',
+      '콤보 상자의 두 게이지가 오른쪽 끝까지 채워지게',
+      '콤보가 끊기기 직전과 피버 중의 깜빡임 없앰',
+    ],
+  },
+  {
     version: '3.8.3', date: '2026-12-03', title: '콤보 상자 고정',
     notes: ['콤보 상자 크기를 고정해 숫자 · 배율 · 피버가 바뀌어도 흔들리지 않게', '⏳ 아이콘 색 수정, 두 게이지 시작점 맞춤, 피버 중에는 「x2 8초」처럼 짧게'],
   },

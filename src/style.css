@@ -894,3 +894,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #fever.idle { opacity: .35; }
 #fever.idle .bar i { transform: scaleX(0) !important; }
 #combo .gauge, #combo #fever { justify-self: stretch; width: 100%; margin: 0; box-sizing: border-box; }
+/* Both bars fill their row to the box's edge, the same height; near its end the combo's turns red without blinking. */
+#combo .gauge .bar, #combo #fever .bar { width: 100%; height: 6px; margin: 0; }
+#combo-timer.danger { animation: none; }
+#combo.fever-on #combo-x { animation: none; }
