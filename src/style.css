@@ -873,3 +873,14 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 @media (prefers-reduced-motion: reduce) { #combo-steps b { transition: none; } }
 #combo-steps { justify-self: stretch; width: 100%; min-width: 8em; }
 #slide-note, #update-badge, #route-note { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: 0; }
+/* The combo's two gauges, each with its little picture and name: how long the combo lasts, and the fever. */
+#combo .gauge { display: grid; grid-template-columns: auto auto minmax(4em, 1fr); align-items: center; gap: .35em; font-size: .72em; }
+#combo .gauge > span { white-space: nowrap; color: #cfc4ee; }
+#combo .gi { width: .8em; height: 1.03em; shape-rendering: crispEdges; }
+#combo .gauge:first-of-type .gi { fill: #ffd85a; }
+#fever .gi { fill: #ff7a3d; }
+#fever.on .gi { fill: #ffd85a; }
+#combo .gauge .bar { margin: 0; }
+#fever { display: grid; }
+#fever[hidden] { display: none; }
+#slide-note, #update-badge { font-size: calc(var(--u) * .78); padding: .2em .8em; }

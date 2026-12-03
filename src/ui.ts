@@ -46,7 +46,6 @@ export class UI {
   onAct: (a: Act) => void = () => {};
   private device: Device = 'key';
   private pips = [...document.querySelectorAll<HTMLElement>('#boost i')];
-  private steps = [...document.querySelectorAll<HTMLElement>('#combo-steps i b')];
   private cache = new Map<string, string>();
   /** The HUD updates every frame: look elements up once, and skip writes that change nothing. */
   private nodes = new Map<string, HTMLElement>();
@@ -290,14 +289,11 @@ export class UI {
     this.hidden('combo', g.combo < 2 && g.comboSaves === 0 && !fever);
     this.el('combo').classList.toggle('fever-on', fever);
     this.text('combo-n', String(g.combo));
-    // The multiplier's five steps (one each five combo), the one under way filling toward the next; MAX at the top.
+    // The multiplier in words: x1 to x5 (one more each five combo), MAX at the top.
     const top = g.mult >= 5;
     this.text('combo-x', top ? 'x5 MAX' : `x${g.mult}`);
     this.el('combo').classList.toggle('max', top);
-    this.steps.forEach((s, i) => {
-      const fill = i < g.mult - 1 ? 1 : i === g.mult - 1 && !top ? (g.combo % 5) / 5 : top ? 1 : 0;
-      s.style.transform = `scaleX(${fill})`;
-    });
+
     this.style('combo-bar', 'transform', `scaleX(${Math.max(0, Math.min(1, g.comboTimer / COMBO_TIME))})`);
     this.el('combo-timer').classList.toggle('danger', this.danger(g));
     const saves = this.el('saves');

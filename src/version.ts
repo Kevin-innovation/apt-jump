@@ -6,6 +6,15 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.8.2', date: '2026-12-03', title: '도로 충돌 수정 · 콤보 상자 정리',
+    notes: [
+      '도로에 떨어진 뒤 다가오는 첫 차와 부딪혀도 살던 문제 수정: 착지하는 순간 겹친 차만 통과해요 (반투명으로 표시)',
+      '콤보 상자를 3줄로: 콤보와 배율(x5 MAX) · ⏳ 유지 시간 · 🔥 피버 게이지',
+      '배율 5칸 줄은 없애고, 가속 단계는 캐릭터 발밑 5칸으로만',
+      '슬라이드 안내를 더 크게',
+    ],
+  },
+  {
     version: '3.8.1', date: '2026-12-03', title: '눈이 편한 화면',
     notes: [
       '편안한 화면을 모두에게 기본으로 (속도선 없음 · 테두리 색 고정 · 배경 어둡게 · 흔들림 약하게)',
