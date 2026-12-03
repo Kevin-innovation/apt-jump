@@ -28,6 +28,7 @@
       <div id="mission" hidden><span id="mission-text"></span></div>
       <div id="combo" hidden>
         <div class="combo-line"><b id="combo-n">0</b><span>콤보</span><em id="combo-x">x1</em><span id="saves" role="img" aria-label="콤보 세이브 0칸"><i></i><i></i><i></i></span></div>
+        <div id="combo-steps" aria-hidden="true" title="5콤보마다 점수 배율 +1, 20콤보에 x5"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
         <div class="bar" id="combo-timer"><i id="combo-bar"></i></div>
         <div id="fever" hidden><span id="fever-label">피버</span><div class="bar"><i id="fever-bar"></i></div></div>
       </div>
@@ -56,7 +57,7 @@
     <ul class="guide" aria-label="조작 안내">
       <li class="g-jump"><kbd data-key="jump">Space</kbd><b>점프</b><span>짧게 낮게 · 길게 높게</span></li>
       <li class="g-air"><kbd data-key="air">공중에서</kbd><b>2단 점프</b><span>한 번 더 뛰어올라요</span></li>
-      <li class="g-perfect"><kbd data-key="perfect">착지 직후</kbd><b>퍼펙트</b><span>바로 뛰면 가속 · 콤보</span></li>
+      <li class="g-perfect"><kbd data-key="perfect">착지 직후</kbd><b>퍼펙트</b><span>가속 5단계 · 발밑 칸</span></li>
       <li class="g-slide"><kbd data-key="slide">↓</kbd><b>슬라이드</b><span>상자 부수기 · 배관 밑</span></li>
     </ul>
     <nav>
@@ -339,7 +340,6 @@
       <button type="button" data-act="music"></button>
       <button type="button" data-act="sfx"></button>
       <button type="button" data-act="shake"></button>
-      <button type="button" data-act="comfort" title="빠른 화면이 어지러우면 켜세요: 속도선을 없애고, 테두리 색을 고정하고, 뒤 배경을 어둡게, 흔들림을 약하게"></button>
       <button type="button" data-act="back" class="primary">돌아가기</button>
     </nav>
   </section>

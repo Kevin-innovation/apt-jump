@@ -23,7 +23,7 @@ import { SEGMENT } from './world';
 import { STEP, type JumpInput } from './physics';
 import { Renderer } from './render';
 import { SaveFile } from './storage';
-import { comfortOn, UI, type Act, type ScreenName } from './ui';
+import { UI, type Act, type ScreenName } from './ui';
 
 export type Phase = 'title' | 'playing' | 'countdown' | 'paused' | 'dying' | 'result' | 'editor' | 'issuing';
 /** What is being played, so a restart repeats it and scores never mix. */
@@ -448,13 +448,11 @@ function act(a: Act): void {
     case 'music': s.music = (s.music + 1) % 4; break;
     case 'sfx': s.sfx = (s.sfx + 1) % 4; break;
     case 'shake': s.shake = !s.shake; break;
-    case 'comfort': s.comfort = !comfortOn(s); break;
   }
-  if (a === 'mute' || a === 'music' || a === 'sfx' || a === 'shake' || a === 'comfort') {
+  if (a === 'mute' || a === 'music' || a === 'sfx' || a === 'shake') {
     save.save();
     audio.apply();
     view.shakeOn = s.shake;
-    view.comfort = comfortOn(s);
     ui.refresh();
   }
   audio.play('ui');
@@ -770,7 +768,6 @@ addEventListener('resize', () => { dpr = devicePixelRatio; view.resize(); });
 setInterval(() => { if (dpr !== devicePixelRatio) { dpr = devicePixelRatio; view.resize(); } }, 1000);
 
 view.shakeOn = save.data.shake;
-view.comfort = comfortOn(save.data);
 applyQuality();
 
 // Online is optional: without an address, or if it can't load, the game is complete as it is.

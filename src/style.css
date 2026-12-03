@@ -860,3 +860,16 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #shared-list .card { grid-template-columns: minmax(0, 1fr) 4em; gap: 2px 6px; }
 #shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4em); }
 #shared-list .card > button { min-height: 23px; font-size: .72em; line-height: 1; }
+
+/* The combo in a plain bold face, read at a glance; its multiplier as five steps under it, MAX at the top. */
+#combo, #combo b, #combo span, #combo em, #fever-label { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: 0; }
+#combo-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin: 2px 0 3px; }
+#combo-steps i { position: relative; height: 5px; background: #0009; box-shadow: 0 0 0 1px #140c2e; overflow: hidden; }
+#combo-steps b { position: absolute; inset: 0; background: #ff9be6; transform-origin: left; transform: scaleX(0); transition: transform .12s linear; }
+#combo.max #combo-steps b { background: #ffd85a; }
+#combo.max #combo-x { color: #ffd85a; }
+/* The boost is shown under the runner now; the corner gauge would only be a second place to look. */
+#boost { display: none; }
+@media (prefers-reduced-motion: reduce) { #combo-steps b { transition: none; } }
+#combo-steps { justify-self: stretch; width: 100%; min-width: 8em; }
+#slide-note, #update-badge, #route-note { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: 0; }

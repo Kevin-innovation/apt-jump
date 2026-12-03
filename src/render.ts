@@ -2,7 +2,7 @@ import { START_X, type Game, type GameEvent } from './game';
 import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoadSign, drawRoute, drawSpikes, drawScaffold, drawTank, drawWarning, powerColor } from './art';
 import { GLIDE_FALL, MAGNET_RANGE, POWER_NAMES } from './items';
 import { missionText } from './missions';
-import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
+import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, MAX_BOOST, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
 import { districtAt, GEAR_MAX, LAP_EVENT_NAMES, LAP_LENGTH, type District, type DistrictKind, type LapEvent } from './progression';
 import { Rng } from './rng';
 import { makeSprites, type Sprites } from './sprites';
@@ -26,8 +26,18 @@ const ROOF_CACHE = 80;
 const KINDS: readonly DistrictKind[] = ['residential', 'construction', 'neon', 'riverside', 'highrise'];
 
 const FONT = '11px Galmuri11, "Malgun Gothic", sans-serif';
-const BIG_FONT = '22px Galmuri11, "Malgun Gothic", sans-serif';
-const MID_FONT = '13px Galmuri11, "Malgun Gothic", sans-serif';
+// News over the run is read at a glance at speed: a plain bold face, not the pixel one.
+const NEWS = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
+const BIG_FONT = `800 19px ${NEWS}`;
+const MID_FONT = `700 12px ${NEWS}`;
+/**
+ * Events that say nothing in words: the score, the combo and a burst already show them, and text over a run going
+ * this fast can't be read, only seen flying past. What still speaks stands still in the middle of the screen.
+ */
+const QUIET = new Set<GameEvent['type']>([
+  'coin', 'perfectBonus', 'slideBonus', 'escape', 'stompBonus', 'dash', 'road', 'roadExit', 'speedup', 'district', 'risk',
+  'stumble', 'comboLost', 'saveGained', 'comboCash', 'splash', 'crumble', 'hooked',
+]);
 const FEVER_COLORS = ['#ff7a3d', '#ffd85a', '#7dfff0', '#ff9be6'];
 /** The outline of things a slide gets past. */
 const SLIDE_EDGE = '#7dfff0';
@@ -91,8 +101,8 @@ export class Renderer {
   H = 216;
   quality: 'low' | 'medium' | 'high' = 'high';
   shakeOn = true;
-  /** The comfortable view: no streaks, steady colours, a veiled background, gentler shakes. */
-  comfort = false;
+  /** The comfortable view, for everyone: no streaks, steady colours, a veiled background, gentler shakes. */
+  readonly comfort = true;
   private g: Ctx;
   private sprites: Sprites;
   private camY = 0;
@@ -602,10 +612,11 @@ export class Renderer {
       }
     };
     const pop = (x: number, y: number, text: string, color: string, big: boolean | 'mid' = false) => {
-      // The same big news again while it is still up only starts it over.
-      const same = big && this.popups.find((q) => q.big && q.text === text);
+      if (QUIET.has(e.type)) return;
+      // Everything said stands in the middle of the screen, never travelling with the street; big news larger.
+      const same = this.popups.find((q) => q.big && q.text === text);
       if (same) same.life = 0;
-      else this.popups.push({ x, y, life: 0, text, color, big: !!big, mid: big === 'mid' });
+      else this.popups.push({ x, y, life: 0, text, color, big: true, mid: big !== true });
     };
     switch (e.type) {
       case 'jump':
@@ -636,7 +647,7 @@ export class Renderer {
       case 'breakin': this.broken.add(e.id); this.shake = Math.max(this.shake, 3); burst(26, e.x, e.y + 2, ['#bff6ff', '#7fd8f0', '#ffffff'], 150, 30); break;
       case 'escape': pop(e.x, e.y - 20, `통로 탈출 +${e.points}`, '#9be36b'); break;
       case 'stompBonus': pop(e.x - 8, e.y - 18, e.chain > 1 ? `연속 밟기 x${e.chain} +${e.points}` : `밟기 +${e.points}`, e.chain > 1 ? '#ff9b3d' : '#ffe14a'); if (e.chain > 1) this.shake = Math.max(this.shake, 1 + e.chain); break;
-      case 'power': burst(20, e.x, e.y, [powerColor(e.kind), '#fff'], 130); pop(e.x - 10, e.y - 12, `${POWER_NAMES[e.kind]}! +${e.points}`, powerColor(e.kind)); break;
+      case 'power': burst(20, e.x, e.y, [powerColor(e.kind), '#fff'], 130); pop(e.x - 10, e.y - 12, `${POWER_NAMES[e.kind]}!`, powerColor(e.kind)); break;
       case 'dash': pop(e.x, e.y - 18, `질주 착지 +${e.points}`, '#ffd85a'); break;
       case 'mission': burst(30, p.x + 5, p.y - 20, ['#ffd85a', '#9be36b', '#7dfff0', '#fff'], 150, 40); pop(p.x - 14, p.y - 58, `미션 완료! ${missionText(e.mission)} +${e.points}`, '#9be36b'); break;
       case 'shielded': this.shake = Math.max(this.shake, 3); burst(24, e.x, e.y, ['#9be36b', '#fff6e0', '#fff'], 150, 30); pop(p.x - 6, p.y - 26, '안전모가 막았다!', '#9be36b'); break;
@@ -805,6 +816,7 @@ export class Renderer {
 
     this.drawMarks(game, cx, cy);
     this.drawPlayer(game, cx, cy, dt, moving);
+    this.drawBoost(game, cx, cy, dt);
     this.drawWires(cx, cy, dt);
     this.drawWeather(game, cx, cy);
     if (p.slowTime > 0) { g.fillStyle = 'rgba(80,110,255,.12)'; g.fillRect(0, 0, this.W, this.H); }
@@ -992,6 +1004,31 @@ export class Renderer {
   announce(text: string, color: string, game: Game): void {
     const p = game.player;
     this.popups.push({ x: p.x, y: p.y - 60, life: 0, text, color, big: true, mid: true });
+  }
+
+  /** The boost shown last, and how long ago a step was gained: a step grows for a moment as it fills. */
+  private boostShown = 0;
+  private boostGained = 9;
+  /**
+   * The perfect-jump boost under the runner's feet, where the eye already is: five small steps, cyan as each fills,
+   * all gold at the top. Nothing in words.
+   */
+  private drawBoost(game: Game, cx: number, cy: number, dt: number): void {
+    const p = game.player;
+    if (p.crashed || game.over) return;
+    const n = Math.min(MAX_BOOST, Math.floor(p.boost + 0.5));
+    if (n > this.boostShown) this.boostGained = 0;
+    this.boostShown = n;
+    this.boostGained += dt;
+    const g = this.g, full = n >= MAX_BOOST;
+    const x0 = Math.round(p.x - cx) - 6, y0 = Math.round(p.y - cy) + 3;
+    for (let i = 0; i < MAX_BOOST; i++) {
+      const on = i < n, grow = on && i === n - 1 && this.boostGained < 0.25 ? 1 : 0;
+      const x = x0 + i * 5, y = y0 - grow;
+      g.fillStyle = '#1a1230'; g.fillRect(x - 1, y - 1, 5, 4 + grow * 2);
+      g.fillStyle = on ? (full ? '#ffd85a' : '#7dfff0') : '#3a2f5c';
+      g.fillRect(x, y, 3, 2 + grow * 2);
+    }
   }
 
   /** Scratch canvases for outlines: the thing drawn alone, then its silhouette grown by a pixel. */

@@ -11,9 +11,7 @@ import type { SaveFile } from './storage';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 export type ScreenName = 'title' | 'pause' | 'result' | 'settings' | 'credits' | 'maps' | 'editor' | 'ranking' | 'account' | 'admin' | 'maptimes' | 'items' | 'welcome' | 'achievements' | 'notes' | 'shop' | 'daily';
-/** The comfortable view as chosen, or as the device asks (reduced motion) until one chooses. */
-export const comfortOn = (s: { comfort?: boolean }): boolean => s.comfort ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-export type Act = 'start' | 'resume' | 'restart' | 'home' | 'settings' | 'credits' | 'back' | 'mute' | 'music' | 'sfx' | 'shake' | 'comfort'
+export type Act = 'start' | 'resume' | 'restart' | 'home' | 'settings' | 'credits' | 'back' | 'mute' | 'music' | 'sfx' | 'shake'
   | 'maps' | 'ranking' | 'achievements' | 'account' | 'admin' | 'logout' | 'items' | 'notes' | 'shop' | 'daily' | 'signup' | 'login' | 'guest' | 'newmap' | 'import' | 'ed-back' | 'ed-save' | 'ed-test';
 const SCREENS: ScreenName[] = ['title', 'pause', 'result', 'settings', 'credits', 'maps', 'editor', 'ranking', 'account', 'admin', 'maptimes', 'items', 'welcome', 'achievements', 'notes', 'shop', 'daily'];
 const GOAL_NAMES = { coins: '동전', perfects: '퍼펙트', stomps: '밟기', risks: '위험' } as const;
@@ -44,13 +42,11 @@ export class UI {
   slideHelp = false;
   /** Flags along the endless city: my best and this week's first, in metres. */
   flags: { m: number; label: string }[] = [];
-  /** The score as shown, rolling up to the real one. */
-  private shown = 0;
-  private pumping = false;
   screen: ScreenName | null = null;
   onAct: (a: Act) => void = () => {};
   private device: Device = 'key';
   private pips = [...document.querySelectorAll<HTMLElement>('#boost i')];
+  private steps = [...document.querySelectorAll<HTMLElement>('#combo-steps i b')];
   private cache = new Map<string, string>();
   /** The HUD updates every frame: look elements up once, and skip writes that change nothing. */
   private nodes = new Map<string, HTMLElement>();
@@ -229,7 +225,6 @@ export class UI {
     set('music', `음악: ${VOLUME[s.music]}`);
     set('sfx', `효과음: ${VOLUME[s.sfx]}`);
     set('shake', `화면 흔들림: ${s.shake ? '켜짐' : '꺼짐'}`);
-    set('comfort', `편안한 화면: ${comfortOn(s) ? '켜짐' : '꺼짐'}`);
     const mute = $('btn-mute');
     mute.setAttribute('aria-label', s.muted ? '소리 켜기' : '음소거');
     mute.innerHTML = `<svg viewBox="0 0 8 8">${SPEAKER}${s.muted ? CROSS : WAVES}</svg>`;
@@ -246,23 +241,16 @@ export class UI {
     meter.classList.toggle('charging', charge > 0);
     meter.classList.toggle('full', charge >= 0.99);
     this.text('jump-label', charge >= 0.99 ? '최대 높이!' : charge > 0 ? '꾹 누르는 중…' : '길게 누를수록 높게');
-    // The score rolls up to what it is, quicker the further behind it is, and swells a little on a big jump.
-    const target = g.score;
-    if (target < this.shown || g.time < 0.1) this.shown = target;
-    else if (target > this.shown) {
-      const gap = target - this.shown;
-      this.shown += Math.max(1, Math.ceil(gap * 0.22));
-      if (gap >= 2000 && !this.pumping) { this.pumping = true; const s = this.el('score'); s.classList.remove('pump'); void s.offsetWidth; s.classList.add('pump'); }
-    }
-    if (this.shown >= target) this.pumping = false;
-    this.text('score', num(this.shown));
+    // The score as it is: no rolling digits or swelling to catch the eye at the edge of the screen.
+    this.text('score', num(g.score));
     // Endless runs: the lap's gear and what every point is multiplied by (gold in a golden rush).
     const endless = g.progress === null;
     const mult = g.scoreMult;
     this.hidden('lapx', !endless || mult <= 1);
     if (endless && mult > 1) this.text('lapx', `${g.golden ? '골든 ' : '점수 '}x${Number.isInteger(mult) ? mult : mult.toFixed(1)}`);
     this.el('lapx').classList.toggle('golden', g.golden);
-    this.text('dist', `${Math.floor(g.distance)}m`);
+    // Metres in tens, so the figure changes a few times a second rather than every frame.
+    this.text('dist', `${Math.floor(g.distance / 10) * 10}m`);
     this.text('coins', String(g.coins));
     this.text('lv', g.progress === null ? (g.gear > 1 ? `기어 ${g.gear} · 속도 ${g.level}` : `속도 ${g.level}`) : `${Math.floor(g.progress * 100)}%`);
     const bestRow = this.el('best').parentElement!;
@@ -302,7 +290,14 @@ export class UI {
     this.hidden('combo', g.combo < 2 && g.comboSaves === 0 && !fever);
     this.el('combo').classList.toggle('fever-on', fever);
     this.text('combo-n', String(g.combo));
-    this.text('combo-x', `x${g.mult}`);
+    // The multiplier's five steps (one each five combo), the one under way filling toward the next; MAX at the top.
+    const top = g.mult >= 5;
+    this.text('combo-x', top ? 'x5 MAX' : `x${g.mult}`);
+    this.el('combo').classList.toggle('max', top);
+    this.steps.forEach((s, i) => {
+      const fill = i < g.mult - 1 ? 1 : i === g.mult - 1 && !top ? (g.combo % 5) / 5 : top ? 1 : 0;
+      s.style.transform = `scaleX(${fill})`;
+    });
     this.style('combo-bar', 'transform', `scaleX(${Math.max(0, Math.min(1, g.comboTimer / COMBO_TIME))})`);
     this.el('combo-timer').classList.toggle('danger', this.danger(g));
     const saves = this.el('saves');
@@ -331,7 +326,7 @@ export class UI {
     if (!info) return;
     const d = info.district;
     this.text('district-name', d.lap > 1 ? `${d.name} ${d.lap}회차` : d.name);
-    this.text('district-left', `다음 ${Math.ceil(d.remaining)}m`);
+    this.text('district-left', `다음 ${Math.ceil(d.remaining / 10) * 10}m`);
     this.text('district-goal', info.done ? '목표 달성' : `${GOAL_NAMES[d.goal.what]} ${info.current}/${info.goal}`);
     box.classList.toggle('done', info.done);
     this.style('district', 'borderColor', d.palette.accent);
