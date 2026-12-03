@@ -730,9 +730,12 @@ export class Renderer {
       else this.drawPair(this.roofArt(r, district ? districtAt(Math.max(0, (r.x - START_X) / PX_PER_M), game.world.plan) : null), x, r.y - HEAD - cy, n);
     }
     for (const r of seen) if (r.road) drawRoad(g, r.road, cx, cy, this.H, n);
-    for (const r of seen) if (r.road) for (const car of roadCars(r.road, p.time)) {
+    for (const r of seen) if (r.road) roadCars(r.road, p.time).forEach((car, i) => {
       const x = Math.round(car.x - cx), y = Math.round(car.y - cy);
-      if (x < -40 || x > this.W + 40) continue;
+      if (x < -40 || x > this.W + 40) return;
+      // A car the runner landed into passes through, shown as faint as it is harmless.
+      const ghost = p.road === r.road!.id && p.spared.includes(i);
+      if (ghost) g.globalAlpha = 0.4;
       g.fillStyle = '#140c2e'; g.fillRect(x - 1, y + 4, 34, 10); g.fillRect(x + 6, y - 1, 21, 7);
       g.fillStyle = ['#e94b61', '#ffd85a', '#73b5dc', '#d8dbe5'][car.color]!;
       g.fillRect(x, y + 5, 32, 7); g.fillRect(x + 7, y, 18, 6);
@@ -740,7 +743,8 @@ export class Renderer {
       g.fillStyle = '#fff6c0'; g.fillRect(x, y + 7, 3, 3);
       g.fillStyle = '#140c2e'; g.fillRect(x + 4, y + 11, 6, 4); g.fillRect(x + 23, y + 11, 6, 4);
       g.fillStyle = '#b5afc9'; g.fillRect(x + 6, y + 12, 2, 2); g.fillRect(x + 25, y + 12, 2, 2);
-    }
+      if (ghost) g.globalAlpha = 1;
+    });
     if (game.world.goalX !== null) {
       const last = game.world.roofs[game.world.roofs.length - 1]!;
       drawFlag(g, Math.round(game.world.goalX - cx), Math.round(last.y - cy), this.t);
@@ -1094,8 +1098,8 @@ export class Renderer {
     if (p.stumble > 0 && Math.floor(this.t * 20) % 2) g.globalAlpha = 0.45;
     if (canAirJump(p) && !p.ground && this.quality !== 'low') { g.fillStyle = '#8ff4ff'; g.fillRect(Math.round(p.x - cx) + 1, Math.round(p.y - cy) + 1, 2, 1); g.fillRect(Math.round(p.x - cx) + 7, Math.round(p.y - cy) + 1, 2, 1); }
     const low = p.slide > 0;
-    // Blinks while cars can't hurt yet.
-    if (p.grace > 0 && Math.floor(this.t * 14) % 2) g.globalAlpha = 0.55;
+    // Faint, without blinking, the moment cars can't hurt yet.
+    if (p.grace > 0) g.globalAlpha = 0.6;
     if (low) s = this.sprites.slide[p.slide > SLIDE_TIME - 0.12 ? 0 : p.slide < 0.12 ? 2 : 1]!;
     // A slide is its own picture, pixel for pixel; the others stretch a little with landings and jumps.
     const w = low ? s.width : Math.round(14 * (1 + this.squash * 1.5)), h = low ? s.height : Math.round(16 * (1 - this.squash * 1.5));

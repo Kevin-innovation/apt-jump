@@ -40,8 +40,8 @@ export const SLIDE_TIME = 0.65;
 export const SLIDE_H = 7;
 export const SLIDE_COOLDOWN = 0.35;
 export const SLIDE_BUFFER = 0.15;
-/** Cars can't hurt for this long after dropping to a street: the time to see what is coming. */
-export const ROAD_GRACE = 0.9;
+/** Cars met in the first moment on a street (landing into one) pass through; any car met after that is lethal. */
+export const ROAD_GRACE = 0.25;
 export const CAR_H = 15;
 /** The ceiling of a passage lies this far under its roof's top. */
 export const CEILING = 6;
