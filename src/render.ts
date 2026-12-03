@@ -91,6 +91,8 @@ export class Renderer {
   H = 216;
   quality: 'low' | 'medium' | 'high' = 'high';
   shakeOn = true;
+  /** The comfortable view: no streaks, steady colours, a veiled background, gentler shakes. */
+  comfort = false;
   private g: Ctx;
   private sprites: Sprites;
   private camY = 0;
@@ -613,7 +615,7 @@ export class Renderer {
       case 'land':
         this.squash = 0.1;
         if (e.speed > 120) burst(6, p.x + 5, p.y, ['#e9dcd0', '#c9b8c0'], 50, 8);
-        if (e.speed > 380) this.shake = Math.max(this.shake, 1.5);
+        // No shake for a landing: at speed it would be every jump.
         break;
       case 'coin': if (e.kind === 'diamond') { burst(22, e.x, e.y, ['#6ee8ff', '#fff', '#2fa8e0'], 130); pop(e.x, e.y - 6, `다이아 +${e.points}`, '#8ff4ff'); break; }
         burst(e.kind === 'gold' ? 12 : 6, e.x, e.y, e.kind === 'gold' ? ['#ff7ad9', '#fff'] : ['#ffcf4a', '#fff6c0'], 80); break;
@@ -681,10 +683,15 @@ export class Renderer {
     const g = this.g, p = game.player;
     this.t += dt;
     const n = this.nightAt(game.distance);
-    const target = p.lastRoofY * 0.65 + Math.min(p.y, p.lastRoofY + 60) * 0.35 - this.H * 0.64;
-    this.camY += (target - this.camY) * Math.min(1, dt * 5);
+    // The camera keeps to the roof being run, not each jump: the screen bobbing with every jump is what makes one
+    // dizzy. It follows the runner only far up (rising air) or down (to the street), and then only as much as needed.
+    const above = p.lastRoofY - p.y, below = p.y - p.lastRoofY;
+    const ground = above > 110 ? p.y + 110 : below > 30 ? p.y - 30 : p.lastRoofY;
+    const target = ground - this.H * 0.64;
+    this.camY += (target - this.camY) * Math.min(1, dt * 3);
     this.shake = Math.max(0, this.shake - dt * 14);
-    const sh = this.shakeOn ? this.shake : 0;
+    // Shakes are half as strong as they were, and a third of that again with the comfortable view.
+    const sh = this.shakeOn ? this.shake * (this.comfort ? 0.2 : 0.5) : 0;
     // The faster it goes, the more road ahead is shown.
     const pace = Math.max(0, Math.min(1, (paceSpeed(p.pace, p.x) - 130) / 170));
     // A higher gear shows a little more still.
@@ -697,6 +704,8 @@ export class Renderer {
     this.drawSky(n, game.distance);
     if (this.leaving) this.drawLayers(this.leaving, cx, cy, n, 1);
     this.drawLayers(this.theme!, cx, cy, n, this.leaving ? this.fade : 1);
+    // The comfortable view veils the scenery behind the roofs, so its patterns stream past with less contrast.
+    if (this.comfort) { this.g.fillStyle = 'rgba(20,12,46,.38)'; this.g.fillRect(0, 0, this.W, this.H); }
 
     // Buildings and scaffolds first, then streets over the scaffold feet, then everything on top.
     const seen = this.seen;
@@ -920,13 +929,15 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  /** A fever: a frame of light running round the screen. */
   /** The frame round the screen: a fever's colours (hotter and thicker each stage), or gold in a golden rush (0). */
   private drawFeverFrame(left: number, level: number): void {
     const g = this.g, W = this.W, H = this.H;
-    if (left < 1.5 && Math.floor(this.t * 10) % 2) return;
+    // Fading out over its last second and a half, never blinking.
+    const fade = Math.min(1, left / 1.5);
     const colors = FRAME_COLORS[level] ?? FEVER_COLORS;
-    const seg = 12, phase = Math.floor(this.t * (16 + level * 8)), t = level >= 2 ? 3 : 2;
+    // The colours step round three times a second, slow enough not to flicker; still with the comfortable view.
+    const seg = 12, phase = this.comfort ? 0 : Math.floor(this.t * 3), t = level >= 2 ? 3 : 2;
+    g.globalAlpha = fade;
     for (let i = 0; i * seg < W; i++) {
       g.fillStyle = colors[(i + phase) % colors.length]!;
       g.fillRect(i * seg, 0, seg, t); g.fillRect(W - (i + 1) * seg, H - t, seg, t);
@@ -935,13 +946,14 @@ export class Renderer {
       g.fillStyle = colors[(i + phase + 2) % colors.length]!;
       g.fillRect(0, H - (i + 1) * seg, t, seg); g.fillRect(W - t, i * seg, t, seg);
     }
+    g.globalAlpha = 1;
   }
 
   /** Streaks rushing past once the run is fast: more and longer the faster it goes, gold in a golden rush. */
   private drawSpeedLines(game: Game, dt: number): void {
     const p = game.player;
     const k = Math.max(0, Math.min(1, (p.vx - 430) / 260)) + (game.golden ? 0.35 : 0);
-    if (k <= 0 || this.quality === 'low') return;
+    if (k <= 0 || this.quality === 'low' || this.comfort) return;
     const g = this.g, n = Math.round(4 + 14 * Math.min(1, k)), len = 18 + 50 * Math.min(1, k);
     g.fillStyle = game.golden ? 'rgba(255,220,120,.55)' : 'rgba(255,255,255,.35)';
     for (let i = 0; i < n; i++) {
@@ -1003,10 +1015,10 @@ export class Renderer {
     this.g.drawImage(a, 0, 0, cw, ch, x - pad, y - pad, cw, ch);
   }
   /** A colour going round the rainbow, offset along the street so neighbours differ. */
-  private rainbow(x: number): string { return `hsl(${Math.floor(this.t * 220 + x * 0.6) % 360} 100% 62%)`; }
+  private rainbow(x: number): string { return this.comfort ? '#ff8a3d' : `hsl(${Math.floor(this.t * 60 + x * 0.6) % 360} 100% 62%)`; }
   /** A small bobbing ↓ by something to slide into or under. */
   private slideMark(x: number, y: number): void {
-    const g = this.g, bob = Math.floor(this.t * 4) % 2;
+    const g = this.g, bob = this.comfort ? 0 : Math.floor(this.t * 2) % 2;
     x = Math.round(x); y = Math.round(y) + bob;
     g.fillStyle = '#1a1230'; g.fillRect(x - 3, y - 1, 7, 6);
     g.fillStyle = SLIDE_EDGE;
