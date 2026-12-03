@@ -5,7 +5,7 @@ import { achievementById, achievementRank } from '../achievements';
 import { statIcon } from '../badges';
 import { costumeById } from '../shop';
 import { makeSprites } from '../sprites';
-import { cleanTitle, LIMITS, parseMap, type GameMap } from '../maps';
+import { cleanTitle, LIMITS, parseMap, shownTitle, type GameMap } from '../maps';
 import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
@@ -148,6 +148,8 @@ export class OnlineScreens {
   private timesTicket = 0;
   /** The map whose ranking is open. */
   private timesOf = '';
+  /** Each listed map's maker, for its records' heading: an unnamed map is called after them there too. */
+  private makers = new Map<string, string>();
   private joining = false;
   /** The weekly board and a map's times, a page at a time. */
   private rankPages = new Pager($('rank-list'), $('rank-pager'), 10);
@@ -427,7 +429,7 @@ export class OnlineScreens {
       const b = await this.online.mapBoard(this.timesOf, version?.bodyId);
       if (ticket !== this.timesTicket) return;
       if (!b) { this.timePages.set([note('내려간 맵입니다.')]); mine.textContent = ''; return; }
-      if (!older) $('mt-title').textContent = b.title;
+      if (!older) $('mt-title').textContent = shownTitle(b.title, this.makers.get(this.timesOf));
       const tied = tieBoard(b.top, b.top[0] ? timeText(b.top[0].timeMs) : '');
       const rows = b.top.map((r) => {
         const row = document.createElement('div');
@@ -652,10 +654,12 @@ export class OnlineScreens {
     // Who made it, and apart from that, who holds its record: never read as one person.
     const holder = m.bestBy ? ` ${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
     // One line where it fits, wrapping where it doesn't (never cut short): who made it, the record and who holds it.
-    // Each part held together (no-break spaces), the dot kept at the end of a line, so a wrap falls only between parts.
+    // Who made it and who holds first place, each named as such; each part held together (no-break spaces), the dot
+    // kept at the end of a line, so a wrap falls only between them.
     const keep = (t: string) => t.replaceAll(' ', '\u00a0');
-    const parts = [`${m.author}${m.mine ? '(나)' : ''}`, m.best === null ? '완주 기록 없음' : `최단 ${timeText(m.best)}`, ...(holder ? [holder.trim()] : [])];
-    const card = mapCard(m.title, parts.map(keep).join('\u00a0· '), buttons);
+    const parts = [`제작 ${m.author}${m.mine ? '(나)' : ''}`, m.best === null ? '1등 없음' : `1등 ${[holder.trim(), timeText(m.best)].filter(Boolean).join(' ')}`];
+    this.makers.set(m.id, m.author);
+    const card = mapCard(shownTitle(m.title, m.author), parts.map(keep).join('\u00a0· '), buttons);
     card.dataset.mapId = m.id;
     card.firstElementChild!.append(playStats(m));
     // For a day: UPDATE after its content changed (so its times began again with the maker's), else NEW after it was
