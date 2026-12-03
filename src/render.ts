@@ -30,14 +30,6 @@ const FONT = '11px Galmuri11, "Malgun Gothic", sans-serif';
 const NEWS = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 const BIG_FONT = `800 19px ${NEWS}`;
 const MID_FONT = `700 12px ${NEWS}`;
-/**
- * Events that say nothing in words: the score, the combo and a burst already show them, and text over a run going
- * this fast can't be read, only seen flying past. What still speaks stands still in the middle of the screen.
- */
-const QUIET = new Set<GameEvent['type']>([
-  'coin', 'perfectBonus', 'slideBonus', 'escape', 'stompBonus', 'dash', 'road', 'roadExit', 'speedup', 'district', 'risk',
-  'stumble', 'comboLost', 'saveGained', 'comboCash', 'splash', 'crumble', 'hooked',
-]);
 const FEVER_COLORS = ['#ff7a3d', '#ffd85a', '#7dfff0', '#ff9be6'];
 /** The outline of things a slide gets past. */
 const SLIDE_EDGE = '#7dfff0';
@@ -611,13 +603,9 @@ export class Renderer {
         this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - up, life: 0, max: 0.3 + Math.random() * 0.35, color: colors[i % colors.length]!, size: Math.random() < 0.4 ? 2 : 1, g: grav });
       }
     };
-    const pop = (x: number, y: number, text: string, color: string, big: boolean | 'mid' = false) => {
-      if (QUIET.has(e.type)) return;
-      // Everything said stands in the middle of the screen, never travelling with the street; big news larger.
-      const same = this.popups.find((q) => q.big && q.text === text);
-      if (same) same.life = 0;
-      else this.popups.push({ x, y, life: 0, text, color, big: true, mid: big !== true });
-    };
+    // No words over the run at all: they covered the middle of the screen at the worst moment. The frame, the HUD,
+    // the bursts and the sounds say it instead. (The calls stay, so a word can come back for one event if wanted.)
+    const pop = (_x: number, _y: number, _text: string, _color: string, _big: boolean | 'mid' = false) => {};
     switch (e.type) {
       case 'jump':
         this.squash = -0.1;
@@ -1005,10 +993,7 @@ export class Renderer {
     }
   }
   /** Big news from outside the run, e.g. a flag passed. */
-  announce(text: string, color: string, game: Game): void {
-    const p = game.player;
-    this.popups.push({ x: p.x, y: p.y - 60, life: 0, text, color, big: true, mid: true });
-  }
+  announce(_text: string, _color: string, _game: Game): void { /* no words over the run: the flag and the HUD show it */ }
 
   /** The boost shown last, and how long ago a step was gained: a step grows for a moment as it fills. */
   private boostShown = 0;
