@@ -208,13 +208,11 @@ describe('ranked runs', () => {
     await expect(a.as.action(api.ranking.finish, { runId: two.runId, replay: r2.text })).rejects.toThrow('오래된');
     await expect(a.as.mutation(api.ranking.start, { version: SIM_VERSION + 1 })).rejects.toThrow('새로고침');
   });
-  it('limit how often runs start', async () => {
-    const { a, b } = await setup();
-    for (let i = 0; i < 60; i++) await start(a);
-    await expect(start(a)).rejects.toThrow('너무 자주');
-    await start(b);
-    vi.setSystemTime(NOW + 11 * 60_000);
-    await start(a);
+  it('may start again and again; only the newest run stays open', async () => {
+    const { a, t } = await setup();
+    for (let i = 0; i < 80; i++) await start(a);
+    const open = await t.run((ctx) => ctx.db.query('runs').filter((q) => q.eq(q.field('status'), 'open')).collect());
+    expect(open).toHaveLength(1);
   });
   it('a worse run never replaces a better one; a new week starts empty and keeps the old', async () => {
     const { a } = await setup();

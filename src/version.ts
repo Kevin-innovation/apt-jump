@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.8.5', date: '2026-12-05', title: '재도전 횟수 제한 없앰',
+    notes: [
+      '맵 공유 도전 · 공유 맵 플레이 · 무한 모드 모두, 여러 번 실패하고 다시 시작해도 「너무 자주 시작했습니다」로 막히지 않아요',
+    ],
+  },
+  {
     version: '3.8.4', date: '2026-12-03', title: '가운데 안내 글자 없앰',
     notes: [
       '피버 · 기어 · 미션 완료 같은 안내가 화면 가운데를 가리지 않게 모두 없앴어요 (테두리 색 · HUD · 효과음으로 알려요)',

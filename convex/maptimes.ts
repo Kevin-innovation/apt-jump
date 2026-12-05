@@ -13,8 +13,6 @@ import { requirePlayer, touch } from './users';
 const TOP = 50;
 const RANK_CAP = 1000;
 const RUN_LIFE = 2 * 3_600_000;
-const START_WINDOW = 10 * 60_000;
-const STARTS_PER_WINDOW = 60;
 /** Clock and network slack when comparing a run's length with the time it took. */
 const SLACK = 4000;
 /** A verification run's row was written with the content it proved: this close to the content's own creation. */
@@ -69,9 +67,8 @@ export const start = mutation({
     const parsed = body && parseMap(body.json).map;
     if (!map || !parsed) throw new ConvexError('맵을 찾을 수 없습니다.');
     const now = Date.now();
-    const recent = await ctx.db.query('mapRuns').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(STARTS_PER_WINDOW);
-    if (recent.length >= STARTS_PER_WINDOW && recent[recent.length - 1]!.startedAt > now - START_WINDOW)
-      throw new ConvexError('너무 자주 시작했습니다. 잠시 뒤 다시 해 주세요.');
+    // No cap on tries: retrying a hard stretch over and over is fine. Each start closes the ones before it.
+    const recent = await ctx.db.query('mapRuns').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(5);
     // Only the newest run counts, and a few old tickets are cleared as new ones come.
     for (const r of recent) if (r.status === 'open') await ctx.db.patch(r._id, { status: 'rejected' });
     const old = await ctx.db.query('mapRuns').withIndex('by_user_started', (q) => q.eq('userId', userId).lt('startedAt', now - 24 * 3_600_000)).take(5);
