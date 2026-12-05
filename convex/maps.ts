@@ -16,8 +16,6 @@ export const PAGE = 20;
 const BADGE_TIES = 1000;
 const MIN_UPDATE_GAP = 3000;
 const RUN_LIFE = 2 * 3_600_000;
-const START_WINDOW = 10 * 60_000;
-const STARTS_PER_WINDOW = 60;
 /** Clock and network slack when comparing a run's length with the time it took. */
 const SLACK = 4000;
 const REFRESH = '게임이 업데이트되었습니다. 새로고침해 주세요.';
@@ -79,9 +77,8 @@ export const shareStart = mutation({
       if (mine.length >= MAPS_PER_PLAYER && !(await same(ctx, mine, map))) throw new ConvexError(FULL);
       if (mine[0] && now - mine[0]._creationTime < MIN_UPDATE_GAP) throw new ConvexError('잠시 뒤 다시 시도해 주세요.');
     }
-    const recent = await ctx.db.query('mapShares').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(STARTS_PER_WINDOW);
-    if (recent.length >= STARTS_PER_WINDOW && recent[recent.length - 1]!.startedAt > now - START_WINDOW)
-      throw new ConvexError('너무 자주 시작했습니다. 잠시 뒤 다시 해 주세요.');
+    // No cap on tries: a hard map may take many. Each try closes the ones before it, so few stay open.
+    const recent = await ctx.db.query('mapShares').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(5);
     for (const r of recent) if (r.status === 'open' || r.status === 'claimed') await ctx.db.patch(r._id, { status: 'rejected', json: undefined });
     const old = await ctx.db.query('mapShares').withIndex('by_user_started', (q) => q.eq('userId', userId).lt('startedAt', now - 24 * 3_600_000)).take(5);
     for (const r of old) await ctx.db.delete(r._id);

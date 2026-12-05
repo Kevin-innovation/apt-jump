@@ -16,8 +16,6 @@ export const TOP = 50;
 /** Ranks past this are shown as "this or lower". */
 const RANK_CAP = 1000;
 const RUN_LIFE = 2 * 3_600_000;
-const START_WINDOW = 10 * 60_000;
-const STARTS_PER_WINDOW = 60;
 /** Clock and network slack when comparing a run's length with the time it took. */
 const SLACK = 4000;
 /** The page waits longer than this for a run (START_WAIT in main.ts). */
@@ -107,9 +105,8 @@ export const start = mutation({
     const userId = await requirePlayer(ctx);
     if (version !== SIM_VERSION) throw new ConvexError('게임이 업데이트되었습니다. 새로고침해 주세요.');
     const now = Date.now();
-    const recent = await ctx.db.query('runs').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(STARTS_PER_WINDOW);
-    if (recent.length >= STARTS_PER_WINDOW && recent[recent.length - 1]!.startedAt > now - START_WINDOW)
-      throw new ConvexError('너무 자주 시작했습니다. 잠시 뒤 다시 해 주세요.');
+    // No cap on tries: retrying a hard stretch over and over is fine. Each start closes the ones before it.
+    const recent = await ctx.db.query('runs').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(5);
     // Only the newest run counts, and a few old rows are cleared as new ones come.
     for (const r of recent) if (r.status === 'open') await ctx.db.patch(r._id, { status: 'rejected' });
     const old = await ctx.db.query('runs').withIndex('by_user_started', (q) => q.eq('userId', userId).lt('startedAt', now - 24 * 3_600_000)).take(5);
