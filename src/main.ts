@@ -421,7 +421,12 @@ function act(a: Act): void {
     case 'resume': resume(); break;
     case 'home': if (phase === 'title') title(); else leave(); break;
     case 'maps': openMaps(); break;
-    case 'ranking': if (ui.screen === 'welcome') firstVisit.dismiss(); ui.show('ranking'); onlineUi.openRanking(); break;
+    case 'ranking': {
+      // After a run of a shared map, its own board instead of the weekly one.
+      const board = phase === 'result' && mode.kind === 'map' ? mode.shared ?? mode.share?.sharedId ?? undefined : undefined;
+      if (board) { ui.show('maptimes'); onlineUi.openTimes(board); break; }
+      if (ui.screen === 'welcome') firstVisit.dismiss(); ui.show('ranking'); onlineUi.openRanking(); break;
+    }
     case 'newmap': openEditor(blankMap(), null); break;
     case 'import': mapScreen.pickFile(); break;
     case 'ed-save': saveMap(); break;
@@ -536,11 +541,22 @@ function submitRun(): void {
     return;
   }
   if (run.map) {
-    if (!game.finished) { say('완주해야 기록이 등록돼요.'); return; }
+    // Where the player stands on this map's own board, after what the run says.
+    const mapId = mode.kind === 'map' ? mode.shared : undefined;
+    const standing = (line: string) => {
+      if (!mapId) { say(line); return; }
+      online.mapBoard(mapId).then((b) => {
+        const me = b?.mine;
+        say(me ? `${line} · 이 맵 ${me.rank === null ? '1000위 밖' : `${me.rank}위`} (${timeText(me.timeMs)})` : `${line} · 이 맵 기록 없음`);
+      }, () => say(line));
+    };
+    if (!game.finished) { standing('완주해야 기록이 등록돼요.'); return; }
     say('기록을 등록하는 중…');
     online.mapFinish(run.runId, run.recorder.text()).then(
       (r) => {
-        say(r.best ? `${timeText(r.timeMs)} 내 최단 기록을 등록했어요!` : '내 최단 기록에는 못 미쳤어요.');
+        const line = r.best ? `${timeText(r.timeMs)} 내 최단 기록을 등록했어요!` : '내 최단 기록에는 못 미쳤어요.';
+        say(line);
+        standing(line);
         if (ui.screen === 'maptimes') void onlineUi.refreshTimes();
       },
       (e) => say(errorText(e)),
@@ -740,6 +756,9 @@ function frame(now: number): void {
         input.release();
         ui.hud(false); ui.hint(false);
         ui.result(game, isBest, best);
+        // A map run's button opens that map's board; a map not shared has none.
+        const board = mode.kind === 'map' ? mode.shared ?? mode.share?.sharedId ?? undefined : undefined;
+        ui.rankButton(mode.kind === 'endless' ? '주간 순위' : board ? '맵 순위' : null);
         // An update that waited for this run: after a moment to see the result and hand the run in.
         if (pendingUpdate) { const v = pendingUpdate; window.setTimeout(() => { if (phase !== 'playing' && phase !== 'countdown') offerUpdate(v); }, 7000); }
         if (mode.kind === 'map' && (mode.shared || mode.share)) ui.bestNote(game.finished ? `완주 시간 ${timeText(timeOf(Math.round(game.time / STEP)))}` : '완주하지 못했어요');

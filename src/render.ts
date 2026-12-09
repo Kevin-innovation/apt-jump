@@ -3,7 +3,7 @@ import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawFlag, drawPigeon,
 import { GLIDE_FALL, MAGNET_RANGE, POWER_NAMES } from './items';
 import { missionText } from './missions';
 import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, MAX_BOOST, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
-import { districtAt, GEAR_MAX, LAP_EVENT_NAMES, LAP_LENGTH, type District, type DistrictKind, type LapEvent } from './progression';
+import { districtAt, eventEnd, GEAR_MAX, LAP_EVENT_NAMES, LAP_LENGTH, type District, type DistrictKind, type LapEvent } from './progression';
 import { Rng } from './rng';
 import { makeSprites, type Sprites } from './sprites';
 import { costumeById } from './shop';
@@ -824,7 +824,7 @@ export class Renderer {
     const event = game.lapEvent;
     if (event === 'none') return { event, k: 0 };
     const into = game.distance % LAP_LENGTH;
-    return { event, k: Math.max(0, Math.min(1, into / 40, (LAP_LENGTH - into) / 20)) };
+    return { event, k: Math.max(0, Math.min(1, into / 40, (eventEnd(event) - into) / 20)) };
   }
 
   private drawWeather(game: Game, cx: number, cy: number): void {

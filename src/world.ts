@@ -1,5 +1,5 @@
 import { baseSpeed, CEILING, DEFAULT_PACE, ease, wave, gearFactor, jumpHeightAt, jumpReach, jumpTime, PX_PER_M, roofEnd } from './physics';
-import { cityPlan, districtAt, inGolden, lapEvent, type CityPlan, type DistrictKind, type LapEvent } from './progression';
+import { cityPlan, districtAt, eventAt, inGolden, type CityPlan, type DistrictKind, type LapEvent } from './progression';
 import { POWER_KINDS, type Power, type PowerKind } from './items';
 import { mixSeed, Rng } from './rng';
 
@@ -134,7 +134,7 @@ function zoneAt(x: number, plan: CityPlan) {
   // Each lap presses harder, up to the fifth.
   return {
     // The run's first district keeps the housing estate's gentle build, whichever district it is.
-    profile: d.index === 0 ? PROFILES.residential : PROFILES[d.kind], kind: d.kind, rest, surge, lap: Math.min(0.12, (d.lap - 1) * 0.03), event: lapEvent(d.lap, plan) as LapEvent,
+    profile: d.index === 0 ? PROFILES.residential : PROFILES[d.kind], kind: d.kind, rest, surge, lap: Math.min(0.12, (d.lap - 1) * 0.03), event: eventAt(Math.max(0, (x - 60) / PX_PER_M), plan),
     golden: inGolden(Math.max(0, (x - 60) / PX_PER_M)),
   };
 }

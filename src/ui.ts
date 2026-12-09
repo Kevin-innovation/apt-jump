@@ -343,6 +343,9 @@ export class UI {
     this.text('hint', t || HINTS[this.device]);
   }
 
+  /** The result's ranking button: the weekly board, a map's own, or none (null). */
+  rankButton(t: string | null): void { const b = $('r-ranking'); b.hidden = t === null; if (t) b.textContent = t; }
+
   /** Where the home button leads depends on what is being played. */
   homeLabel(t: string): void {
     document.querySelectorAll('#pause [data-act=home], #result [data-act=home]').forEach((b) => { b.textContent = t; });

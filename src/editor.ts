@@ -142,7 +142,15 @@ export class Editor {
       el.addEventListener('pointerenter', tip); el.addEventListener('focusin', tip);
       el.addEventListener('pointerleave', help); el.addEventListener('focusout', help);
     });
-    $('ed-issues').addEventListener('click', () => this.showProblems($('ed-problems').hidden === true));
+    // Ctrl/⌘+Z undoes, Ctrl/⌘+Shift+Z (or Ctrl+Y) redoes; by key position, so it works with a Korean layout too.
+    // A text field keeps its own undo.
+    addEventListener('keydown', (e) => {
+      if ($('editor').hidden || !(e.ctrlKey || e.metaKey) || e.altKey || (e.code !== 'KeyZ' && e.code !== 'KeyY')) return;
+      if ((e.target as HTMLElement | null)?.matches?.('input[type=text], input:not([type]), textarea')) return;
+      e.preventDefault();
+      this.command(e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo');
+    });
+    $('ed-issues').addEventListener('click',() => this.showProblems($('ed-problems').hidden === true));
     $('ed-start-reset').addEventListener('click', () => { this.start = null; this.refresh(); this.message('테스트를 처음부터 시작해요.'); });
     $('ed-toast').addEventListener('click', () => { this.guideUntil = 0; this.message(''); });
     // On a short screen the tools and the segment's settings share one side panel, a tab each.
