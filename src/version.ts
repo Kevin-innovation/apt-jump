@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.8.6', date: '2026-12-09', title: '정전은 짧게 · 맵 순위 바로 보기',
+    notes: [
+      '정전 랩의 어둠이 랩 전체(2km)가 아니라 처음 800m만 이어져요 (동전 2배도 그동안만)',
+      '공유 맵을 달린 뒤 결과 화면의 버튼이 「맵 순위」로 바뀌어 그 맵의 기록을 보여 줘요. 결과 문구에도 이 맵에서 내 순위가 나와요',
+      '맵 만들기: Ctrl+Z(⌘Z)로 되돌리기, Ctrl+Shift+Z(⌘⇧Z) · Ctrl+Y로 다시 하기',
+    ],
+  },
+  {
     version: '3.8.5', date: '2026-12-05', title: '재도전 횟수 제한 없앰',
     notes: [
       '맵 공유 도전 · 공유 맵 플레이 · 무한 모드 모두, 여러 번 실패하고 다시 시작해도 「너무 자주 시작했습니다」로 막히지 않아요',

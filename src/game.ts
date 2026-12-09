@@ -5,7 +5,7 @@ import {
   STUMBLE_TIME, timeRate, type JumpInput, type Pace, type PhysEvent, type Player, type SurfaceKind,
 } from './physics';
 import {
-  DISTRICT_LENGTH, districtAt, gearMultiplier, GOLDEN_MULT, inGolden, LAP_LENGTH, MAX_GEAR, lapEvent as eventOfLap, tierAt, type District, type LapEvent,
+  DISTRICT_LENGTH, districtAt, gearMultiplier, GOLDEN_MULT, inGolden, LAP_LENGTH, MAX_GEAR, eventAt, lapEvent as eventOfLap, tierAt, type District, type LapEvent,
 } from './progression';
 import { World, type City, type CoinKind, type SeedSource } from './world';
 
@@ -168,7 +168,7 @@ export class Game {
   /** The mission under way: endless runs only. */
   get mission(): Mission | null { return this.world.goalX === null ? missionAt(this.missionsDone, this.missionStart) : null; }
   /** What this lap does to the city: endless runs only. */
-  get lapEvent(): LapEvent { const d = this.district; return d ? eventOfLap(d.lap, this.world.plan) : 'none'; }
+  get lapEvent(): LapEvent { return this.district ? eventAt(this.distance, this.world.plan) : 'none'; }
   get tally(): Tally {
     return {
       coins: this.coins, powers: this.powers, perfects: this.perfects, stomps: this.stomps, risks: this.risks,

@@ -73,6 +73,16 @@ export function cityPlan(seed: number): CityPlan {
 export const FIXED_PLAN: CityPlan = { order: () => [0, 1, 2, 3, 4], events: LAP_EVENTS };
 
 export function lapEvent(lap: number, plan: CityPlan = FIXED_PLAN): LapEvent { return lap < 2 ? 'none' : plan.events[(lap - 2) % plan.events.length]!; }
+/** A blackout is short: only the first metres of its lap, two districts, then the lights come back. */
+export const NIGHT_LENGTH = DISTRICT_LENGTH * 2;
+/** Where a lap's event ends, in metres into the lap. */
+export function eventEnd(event: LapEvent): number { return event === 'night' ? NIGHT_LENGTH : LAP_LENGTH; }
+/** The event at a distance: the lap's, while it lasts. */
+export function eventAt(distance: number, plan: CityPlan = FIXED_PLAN): LapEvent {
+  const m = Math.max(0, distance);
+  const e = lapEvent(Math.floor(m / LAP_LENGTH) + 1, plan);
+  return m % LAP_LENGTH < eventEnd(e) ? e : 'none';
+}
 export type DistrictGoalKind = 'coins' | 'perfects' | 'stomps' | 'risks';
 
 export interface DistrictGoal {
