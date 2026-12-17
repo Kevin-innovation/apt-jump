@@ -15,6 +15,7 @@ import { AdminScreen } from './online/admin';
 import { OnlineScreens } from './online/screens';
 import { ShopView } from './online/shopview';
 import { DailyView } from './online/dailyview';
+import { NoticeView } from './online/noticeview';
 import { errorText, onlineUrl, Refusal } from './online/types';
 import { timeOf, timeText } from './mapreplay';
 import { pauseAllowanceMs, Recorder } from './replay';
@@ -23,7 +24,7 @@ import { SEGMENT } from './world';
 import { STEP, type JumpInput } from './physics';
 import { Renderer } from './render';
 import { SaveFile } from './storage';
-import { MAKER_COINS, PLACE_COINS, STEADY_COINS } from './rewards';
+import { HEART_COINS, MAKER_COINS, PLACE_COINS, STEADY_COINS } from './rewards';
 import { HONORS } from './achievements';
 import { UI, type Act, type ScreenName } from './ui';
 
@@ -126,6 +127,7 @@ async function showRewards(): Promise<void> {
     r.rank ? `${r.rank}위 +${n(PLACE_COINS[r.rank - 1] ?? 0)}코인` : '',
     r.steady ? `꾸준히 달린 보상 +${n(STEADY_COINS)}코인` : '',
     r.maker ? `내 맵 인기 ${r.maker}위 +${n(MAKER_COINS[r.maker - 1] ?? 0)}코인` : '',
+    r.hearts ? `하트 ${r.hearts}위 +${n(HEART_COINS[r.hearts - 1] ?? 0)}코인` : '',
     ...(r.honors ?? []).map((h) => `칭호 「${HONORS.find(([id]) => id === h)?.[3] ?? h}」 획득`),
   ].filter(Boolean).join(' · ')).join(' / ');
   const box = document.getElementById('week-reward')!;
@@ -165,7 +167,7 @@ function title(): void {
   audio.stop();
   ui.hud(false); ui.hint(false); ui.count(null);
   ui.show('title');
-  if (booted) { syncEntry(); void onlineUi.refreshNewMaps(); }
+  if (booted) { syncEntry(); void onlineUi.refreshNewMaps(); void notices.refreshChip(); }
 }
 
 function openMaps(): void {
@@ -420,6 +422,7 @@ function act(a: Act): void {
     case 'achievements': ui.show('achievements'); void achievements.open(); break;
     case 'shop': ui.show('shop'); void shop.open(); break;
     case 'daily': ui.show('daily'); void daily.open(); break;
+    case 'notices': ui.show('notices'); void notices.open(); break;
     case 'start': mode = { kind: 'endless' }; startRun(); break;
     case 'restart': startRun(); break;
     case 'resume': resume(); break;
@@ -492,11 +495,13 @@ const adminUi = new AdminScreen(() => onlineUi.online);
 const connected = () => onlineUi.online ?? (() => { throw new Refusal('온라인 연결 뒤에 보여요.'); })();
 const shop = new ShopView(() => onlineUi.online, () => onlineUi.signedIn, (id) => view.setCostume(id));
 const daily = new DailyView(() => onlineUi.online, () => onlineUi.signedIn, () => {});
+const notices = new NoticeView(() => onlineUi.online, () => onlineUi.signedIn);
 const achievements = new AchievementView(document.getElementById('achievement-view')!, {
   catalog: async () => connected().catalog(),
   equip: async (id) => connected().equip(id),
   equipBadge: async (id) => connected().equipBadge(id),
   signedIn: () => onlineUi.signedIn,
+  standings: async () => connected().standings(),
 });
 /** Who the achievements on screen belong to. */
 let achiever = '';
@@ -512,6 +517,7 @@ function syncAchievements(): void {
   view.setCostume(null);
   if (a?.status === 'in') void onlineUi.online?.shop().then((s) => { if (s && achiever === who) view.setCostume(s.costume); }, () => {});
   void daily.refreshChip();
+  void notices.refreshChip();
   if (ui.screen === 'achievements') void achievements.open();
 }
 

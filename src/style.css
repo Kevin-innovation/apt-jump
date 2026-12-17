@@ -481,11 +481,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #shop .screen-top { width: min(960px, 100%); }
 .wallet { display: inline-flex; align-items: center; gap: .4em; min-height: 40px; padding: 0 .8em; color: #ffd85a; background: #140c2ecc; border: 2px solid #ffd85a88; font-size: .95em; font-variant-numeric: tabular-nums; }
 .wallet .coin { width: .8em; height: .8em; }
-.shop-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(960px, 100%); }
-.shop-tabs button { min-height: 42px; background: #1f1840; border: 2px solid #5a4a90; color: #cfc4ee; font: inherit; font-size: .85em; }
-.shop-tabs button + button { border-left: 0; }
-.shop-tabs button[aria-selected='true'] { background: #3a2c6a; border-color: #7dfff0; color: #7dfff0; box-shadow: inset 0 -3px #7dfff0; }
-.shop-tabs button:disabled { opacity: .55; cursor: default; }
 #shop-msg { min-height: 1.4em; font-size: .8em; }
 #shop-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; gap: 8px; width: min(960px, 100%); }
 .shop-card { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 8px; background: linear-gradient(180deg, #2c2052, #1f1840); border: 2px solid #5a4a90; text-align: center; }
@@ -963,3 +958,41 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #mt-like:disabled, #mt-report:disabled { opacity: 1; cursor: default; color: #a99bd6; border-color: #5a4a90; }
 /* A heart for a map not played yet: pressable (it says to play first), drawn plainer. */
 #maps #shared-list .card .card-like.unplayed, #mt-like.unplayed { color: #b9a3c4; border-color: #6a4a78; border-style: dashed; }
+/* The bell on the title: how many lines wait, in a red count at its corner. */
+.notice-chip { position: relative; display: inline-flex; align-items: center; gap: .45em; padding: .4em 1em; font-size: .85em; color: #ffd85a; background: #2c2052e6; border: 2px solid #c9962a; box-shadow: 0 0 0 2px #140c2e; }
+.notice-chip svg { width: 1em; height: 1em; }
+.notice-chip.alert { border-color: #ffd85a; }
+.notice-chip:hover, .notice-chip:focus-visible { outline: 3px solid #7dfff0; outline-offset: 2px; }
+.notice-chip > b { position: absolute; top: -9px; right: -9px; min-width: 1.5em; padding: 0 .3em; font-size: .8em; line-height: 1.5; color: #fff; background: #ff4d6a; box-shadow: 0 0 0 2px #140c2e; }
+.notice-chip > b[hidden] { display: none; }
+/* The bell's screen: a line a notice, its picture, what happened, and when. Unread ones lit. */
+.notice-list { display: grid; gap: 6px; width: min(720px, 100%); max-height: min(62vh, 30em); margin: 0; padding: 0; overflow: auto; list-style: none; }
+.notice { display: grid; grid-template-columns: 1.8em minmax(0, 1fr) auto; align-items: center; gap: .6em; padding: .55em .8em; text-align: left; background: #221a44; border: 2px solid #3a2c6a; }
+.notice > i { font-style: normal; text-align: center; color: #cfc4ee; }
+.notice > span { overflow-wrap: anywhere; word-break: keep-all; }
+.notice > time { font-size: .78em; color: #a99bd6; white-space: nowrap; }
+.notice.unread { background: #2f2360; border-color: #7a68b8; }
+.notice.unread > span { color: #fff6e0; }
+.notice-heart > i { color: #ff8aa8; }
+.notice-achievement > i, .notice-title > i, .notice-week > i { color: #ffd85a; }
+.notice-removed > i { color: #ff5a6e; }
+.notice-empty { padding: 1em; color: #cfc4ee; }
+/* The hearts board's span: this week, or every heart. */
+.rank-span:not([hidden]) { display: flex; justify-content: center; gap: 0; margin: 2px 0 0; }
+.rank-span button { min-height: 32px; padding: 0 1.1em; font-size: .85em; color: #cfc4ee; background: #1f1840; border: 2px solid #5a4a90; }
+.rank-span button + button { border-left: 0; }
+.rank-span button[aria-pressed='true'] { color: #fff; background: #b8325c; border-color: #ffb3a0; }
+.rank-span button:focus-visible { outline: 3px solid #7dfff0; outline-offset: 1px; }
+/* A costume's picture is a button: pressed, the costume shows large. */
+.shop-card .shop-look { padding: 0; background: none; border: 0; cursor: zoom-in; }
+.shop-card .shop-look:hover .shop-pic { border-color: #7a68b8; }
+.shop-card .shop-look:focus-visible { outline: 3px solid #7dfff0; outline-offset: 2px; }
+.costume-zoom {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px;
+  text-align: center; background: radial-gradient(circle at 50% 42%, #2a1650ee, #0a0618f2 70%); cursor: zoom-out; outline: none;
+}
+.costume-zoom canvas { position: static; inset: auto; width: min(320px, 76vw); height: auto; aspect-ratio: 32 / 24; image-rendering: pixelated; background: radial-gradient(circle at 50% 75%, #3a2c6a, #140c2e 72%); border: 3px solid #140c2e; box-shadow: 0 0 0 2px #5a4a90; }
+.costume-zoom b { margin-top: 8px; font-size: 22px; font-weight: normal; color: #fff6e0; }
+.costume-zoom p { margin: 0; font-size: 14px; color: #cfc4ee; }
+.costume-zoom .costume-zoom-price { color: #ffd85a; }
+@media (prefers-reduced-motion: no-preference) { .costume-zoom { animation: title-zoom-fade .2s ease-out both; } }

@@ -26,6 +26,8 @@ export interface AchievementViewCallbacks {
   equip: (titleId: string | null) => Promise<unknown>;
   equipBadge: (achievementId: string | null) => Promise<unknown>;
   signedIn: () => boolean;
+  /** Where the player stands this week toward each honour not yet earned (a guest has none). */
+  standings: () => Promise<{ id: string; text: string }[]>;
 }
 
 type CatalogAchievement = AchievementCatalog['achievements'][number];
@@ -104,6 +106,9 @@ export class AchievementView {
     window.addEventListener('resize', () => { if (this.catalog && this.root.checkVisibility?.()) this.render(); });
   }
 
+  /** This week's standing toward each honour not yet earned, by its id. */
+  private standings = new Map<string, string>();
+
   async open(): Promise<void> {
     const ticket = ++this.ticket;
     const signedIn = this.callbacks.signedIn();
@@ -114,9 +119,10 @@ export class AchievementView {
     this.pending = true;
     this.render();
     try {
-      const data = await this.callbacks.catalog();
+      const [data, standings] = await Promise.all([this.callbacks.catalog(), signedIn ? this.callbacks.standings().catch(() => []) : Promise.resolve([])]);
       if (ticket !== this.ticket || this.callbacks.signedIn() !== signedIn) return;
       this.catalog = data;
+      this.standings = new Map(standings.map((s) => [s.id, s.text]));
     } catch {
       if (ticket !== this.ticket || this.callbacks.signedIn() !== signedIn) return;
       this.notice = LOAD_FAIL;
@@ -444,7 +450,7 @@ export class AchievementView {
     const head = el('div', 'achievement-card-head');
     head.append(
       el('span', `achievement-card-rarity rarity-${rank}`, `${'◆'.repeat(rank)} ${RARITY[rank - 1]} · ${num(achievementReward(a.id))}코인`),
-      el('span', 'achievement-card-badge', a.unlocked ? '✔ 획득 완료' : `진행 중 ${num(a.progress)}/${num(a.goal)}`),
+      el('span', 'achievement-card-badge', a.unlocked ? '✔ 획득 완료' : this.standings.get(a.id) ?? `진행 중 ${num(a.progress)}/${num(a.goal)}`),
       el('span', 'achievement-card-name', a.name),
     );
     card.append(head, el('p', 'achievement-card-description', a.description));

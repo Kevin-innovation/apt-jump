@@ -8,6 +8,7 @@ import { weekKey } from '../src/week';
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { notify } from './notifications';
 import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
 
@@ -350,6 +351,7 @@ export const removeMap = mutation({
     const owner = await ctx.db.get(m.ownerId);
     await takeDown(ctx, m);
     if (owner) await log(ctx, adminId, owner, 'removeMap', 0, { note: m.title });
+    if (owner) await notify(ctx, owner._id, 'removed', () => `내 맵 「${m.title}」이(가) 신고로 내려갔어요`);
     return null;
   },
 });

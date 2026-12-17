@@ -7,13 +7,14 @@ import { mapTier, type MapTier } from '../src/maptier';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
 import { cleanTitle, LIMITS, parseMap, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
-import { weekKey } from '../src/week';
+import { weekKey, weekStart } from '../src/week';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { isValidation } from './maptimes';
 import { requirePlayer, touch } from './users';
 import { awardHearts } from './achievements';
+import { notify } from './notifications';
 
 export const MAPS_PER_PLAYER = 20;
 export const PAGE = 20;
@@ -259,7 +260,12 @@ export const like = mutation({
     const likes = Math.max(0, (map.likes ?? 0) + (row ? -1 : 1));
     if (row) await ctx.db.delete(row._id); else await ctx.db.insert('mapLikes', { mapId: id, userId });
     await ctx.db.patch(id, { likes });
-    if (!row) { await awardHearts(ctx, map.ownerId); await awardHearts(ctx, userId); }
+    if (!row) {
+      const who = (await ctx.db.get(userId))?.nickname ?? '누군가';
+      if (map.ownerId !== userId) await notify(ctx, map.ownerId, 'heart', (n) => (n === 1 ? `${who}님이 「${map.title}」에 하트를 눌렀어요` : `「${map.title}」에 하트 ${n}개가 새로 왔어요 (최근 ${who}님)`), `heart:${id}`);
+      await awardHearts(ctx, map.ownerId);
+      await awardHearts(ctx, userId);
+    }
     return { liked: !row, likes };
   },
 });
@@ -440,7 +446,7 @@ export const list = query({
  * as the cards name), most first; equal counts share a rank. Open to guests.
  */
 export const leaders = query({
-  args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'))) },
+  args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'), v.literal('heartsWeek'))) },
   returns: v.object({
     maps: v.number(),
     top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
@@ -449,7 +455,7 @@ export const leaders = query({
   handler: async (ctx, { by }) => {
     const me = await getAuthUserId(ctx);
     // `firsts` is the count the board goes by: first places, or hearts on the player's maps.
-    const { maps, ranked } = by === 'hearts' ? await mapHearts(ctx) : await mapFirsts(ctx);
+    const { maps, ranked } = by === 'hearts' ? await mapHearts(ctx) : by === 'heartsWeek' ? await weekHearts(ctx, weekKey(Date.now())) : await mapFirsts(ctx);
     const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
       const u = await ctx.db.get(r.userId);
       return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
@@ -466,6 +472,21 @@ async function mapHearts(ctx: QueryCtx): Promise<{ maps: number; ranked: { userI
   for (const m of maps) if (m.likes) counts.set(m.ownerId, (counts.get(m.ownerId) ?? 0) + m.likes);
   const sorted = [...counts].sort((a, b) => b[1] - a[1]);
   return { maps: maps.length, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+}
+
+/** Makers by the hearts their maps got in one week (hearts still on), most first; equal counts share a rank. */
+export async function weekHearts(ctx: QueryCtx, week: string): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
+  const from = weekStart(week);
+  const likes = await ctx.db.query('mapLikes').withIndex('by_creation_time', (q) => q.gte('_creationTime', from).lt('_creationTime', from + 7 * 86_400_000)).take(5000);
+  const owners = new Map<Id<'maps'>, Id<'users'> | null>();
+  const counts = new Map<Id<'users'>, number>();
+  for (const l of likes) {
+    if (!owners.has(l.mapId)) owners.set(l.mapId, (await ctx.db.get(l.mapId))?.ownerId ?? null);
+    const owner = owners.get(l.mapId);
+    if (owner) counts.set(owner, (counts.get(owner) ?? 0) + 1);
+  }
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
+  return { maps: owners.size, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
 }
 
 /**

@@ -51,6 +51,7 @@
     <div class="title-chips">
       <button type="button" class="version-chip" data-act="notes" aria-label="패치노트 보기"><b id="version-label"></b><span id="version-news"></span><em>패치노트 ▸</em></button>
       <button type="button" class="daily-chip" id="daily-chip" data-act="daily" hidden></button>
+      <button type="button" class="notice-chip" id="notice-chip" data-act="notices" aria-label="알림" hidden><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v3H2zM1 5h7v1H1zM0 6h9v1H0zM3 7h3v1H3zM4 8h1v1H4z" fill="currentColor"/></svg><span>알림</span><b id="notice-count" hidden></b></button>
       <div id="week-reward" class="week-reward" role="status" hidden><b>지난주 보상 도착!</b><span id="week-reward-text"></span><button type="button" id="week-reward-ok" class="primary">받았어요</button></div>
     </div>
     <ul class="guide" aria-label="조작 안내">
@@ -210,6 +211,9 @@
       <button type="button" role="tab" id="rank-week" aria-selected="true">주간 순위</button>
       <button type="button" role="tab" id="rank-maps" aria-selected="false">유저맵 순위</button>
       <button type="button" role="tab" id="rank-hearts" aria-selected="false">하트 순위</button>
+    </div>
+    <div id="rank-span" class="rank-span" role="group" aria-label="하트 집계 기간" hidden>
+      <button type="button" data-span="week" aria-pressed="true">이번 주</button><button type="button" data-span="all" aria-pressed="false">누적</button>
     </div>
     <p id="rank-reset" class="keys"></p>
     <p id="rank-mine" class="ye"></p>
@@ -373,14 +377,15 @@
 
   <section class="screen paged" id="shop" hidden>
     <header class="screen-top"><h2>상점</h2><nav><span id="shop-wallet" class="wallet"><i class="coin"></i><b id="shop-coins">-</b></span><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
-    <div class="shop-tabs" role="tablist" aria-label="상점 종류">
-      <button type="button" role="tab" aria-selected="true">코스튬</button>
-      <button type="button" role="tab" aria-selected="false" disabled>아이템 · 곧 공개</button>
-      <button type="button" role="tab" aria-selected="false" disabled>업그레이드 · 곧 공개</button>
-    </div>
     <p id="shop-msg" class="keys" role="status"></p>
     <div id="shop-list" class="page-list"></div>
     <nav id="shop-pager"></nav>
+  </section>
+
+  <section class="screen" id="notices" hidden>
+    <header class="screen-top"><h2>알림</h2><nav><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
+    <ol id="notice-list" class="notice-list" aria-label="받은 알림"></ol>
+    <p class="keys">내 맵에 온 하트 · 서버가 준 도전과제와 칭호 · 주간 보상 · 신고로 내려간 맵을 알려요. 최근 50개까지 보관해요.</p>
   </section>
 
   <section class="screen paged" id="daily" hidden>

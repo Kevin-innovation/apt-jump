@@ -83,6 +83,14 @@ export class ShopView {
     const frames = makeSprites(c.pal).run;
     canvas.getContext('2d')?.drawImage(frames[this.frame]!, 3, 2);
     this.previews.push({ canvas, frames });
+    // Pressing the picture shows the costume large, in every move.
+    const look = document.createElement('button');
+    look.type = 'button';
+    look.className = 'shop-look';
+    look.setAttribute('aria-label', `${c.name} 크게 보기`);
+    look.title = '크게 보기';
+    look.append(canvas);
+    look.addEventListener('click', () => previewCostume(c));
     const name = document.createElement('b');
     name.textContent = c.name;
     const text = document.createElement('p');
@@ -98,7 +106,7 @@ export class ShopView {
     b.disabled = guest || worn || short;
     if (!owned && !short && !guest) b.className = this.sure === c.id ? 'buy sure' : 'buy';
     b.addEventListener('click', () => { void (owned ? this.wear(c) : this.buy(c)); });
-    card.append(canvas, name, text, price, b);
+    card.append(look, name, text, price, b);
     return card;
   }
 
@@ -128,4 +136,64 @@ export class ShopView {
     } catch (e) { this.say(errorText(e)); }
     this.render();
   }
+}
+
+/** One loop of the large preview: [pose, frame, how many ticks it holds]. */
+const MOVES: readonly ['run' | 'jump' | 'fall' | 'slide', number, number][] = [
+  ...Array.from({ length: 12 }, (_, i) => ['run', i % 4, 1] as ['run', number, number]),
+  ['jump', 0, 4], ['fall', 0, 4],
+  ...Array.from({ length: 8 }, (_, i) => ['run', i % 4, 1] as ['run', number, number]),
+  ['slide', 0, 2], ['slide', 1, 6], ['slide', 2, 2],
+];
+
+/**
+ * Shows a costume large over everything, running, jumping and sliding, its sparkles about it if it has them, with its
+ * name and price. Any press or Esc closes it and gives the focus back.
+ */
+export function previewCostume(c: Costume): void {
+  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = document.createElement('div');
+  box.className = 'costume-zoom';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', `${c.name} 미리보기`);
+  box.tabIndex = -1;
+  const canvas = document.createElement('canvas');
+  canvas.width = 32; canvas.height = 24;
+  const name = document.createElement('b');
+  name.textContent = c.name;
+  const text = document.createElement('p');
+  text.textContent = `${c.text}${c.sparkle ? ' · 반짝이 효과' : ''}`;
+  const price = document.createElement('p');
+  price.className = 'costume-zoom-price';
+  price.textContent = c.price ? `${num(c.price)} 코인` : '기본 코스튬';
+  const hint = document.createElement('p');
+  hint.className = 'title-zoom-hint';
+  hint.textContent = '눌러서 닫기';
+  box.append(canvas, name, text, price, hint);
+  const art = makeSprites(c.pal), g = canvas.getContext('2d')!;
+  const sparks: { x: number; y: number; life: number }[] = [];
+  let step = 0, held = 0;
+  const draw = () => {
+    const [pose, frame, hold] = MOVES[step]!;
+    const pic = pose === 'run' ? art.run[frame]! : pose === 'slide' ? art.slide[frame]! : art[pose];
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    // Feet on one line, the picture centred.
+    g.drawImage(pic, Math.round((canvas.width - pic.width) / 2), canvas.height - 2 - pic.height - (pose === 'jump' ? 3 : pose === 'fall' ? 1 : 0));
+    if (c.sparkle) {
+      if (Math.random() < 0.6) sparks.push({ x: 4 + Math.random() * 24, y: 2 + Math.random() * 18, life: 4 });
+      g.fillStyle = c.sparkle;
+      for (const s of sparks) { g.globalAlpha = s.life / 4; g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); s.life--; }
+      g.globalAlpha = 1;
+      sparks.splice(0, sparks.length, ...sparks.filter((s) => s.life > 0));
+    }
+    if (++held >= hold) { held = 0; step = (step + 1) % MOVES.length; }
+  };
+  draw();
+  const timer = window.setInterval(draw, 110);
+  const close = () => { clearInterval(timer); box.remove(); back?.focus({ preventScroll: true }); };
+  box.addEventListener('click', close);
+  box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } });
+  document.body.append(box);
+  box.focus();
 }
