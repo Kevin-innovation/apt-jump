@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.3', date: '2026-12-17', title: '카드 크기 통일',
+    notes: [
+      '유저 맵 카드가 다시 모두 같은 크기예요. 긴 닉네임 · 기록 · 통계는 두 줄로 늘어나지 않고 전광판처럼 흘러가요',
+      '내 맵의 공유 통계 줄도 「…」 없이 전광판처럼 흘러가요',
+    ],
+  },
+  {
     version: '3.22.2', date: '2026-12-17', title: '잘리는 글자 없애기',
     notes: [
       '유저 맵 카드의 글자가 「…」로 잘리지 않고 다 보여요 (길면 두 줄로)',
