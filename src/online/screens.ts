@@ -109,13 +109,16 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   // Hidden coins: filled for each one the player holds.
   if (m.secrets) parts.push(['secrets', Array.from({ length: m.secrets }, (_, i) => ((m.my?.coins ?? 0) >> i & 1 ? '◆' : '◇')).join('')]);
   if (m.my && m.my.attempts) parts.push(['mine', m.my.best >= 100 ? '완주 ✓' : `내 ${m.my.best}%`]);
-  for (const [cls, text, tip] of parts) {
+  // The counts share one ticker: on a narrow card they scroll like a sign, so the card keeps its height.
+  const counts = ticker('');
+  counts.firstElementChild!.replaceChildren(...parts.map(([cls, text, tip]) => {
     const s = document.createElement('span');
     s.className = cls;
     s.textContent = text;
     if (tip) s.title = tip;
-    row.append(s);
-  }
+    return s;
+  }));
+  row.append(counts);
   const rateEl = document.createElement('span');
   rateEl.className = 'rate';
   rateEl.title = `완주율 ${started ? `${rate}%` : '-'}`;
@@ -1026,11 +1029,9 @@ export class OnlineScreens {
       const saved = card.dataset.id ? this.store.get(card.dataset.id) : undefined;
       const m = saved?.sharedId ? byId.get(saved.sharedId) : undefined;
       if (!m) continue;
-      const line = document.createElement('small');
-      line.className = 'shelf-stats';
       const first = m.best === null ? '1등 없음' : `1등 ${m.bestBy ?? ''} ${timeText(m.best)}`;
-      line.textContent = `공유 중 · 이번 주 ${num(m.weekStarts ?? 0)}판 · ♥ ${num(m.likes ?? 0)} · ${first}`;
-      line.title = line.textContent;
+      const line = ticker(`공유 중 · 이번 주 ${num(m.weekStarts ?? 0)}판 · ♥ ${num(m.likes ?? 0)} · ${first}`, 'shelf-stats');
+      line.title = line.textContent ?? '';
       card.firstElementChild!.append(line);
     }
   }

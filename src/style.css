@@ -879,7 +879,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps .share-left { align-self: center; padding: 0 .4em; color: #7dfff0; font-size: .85em; white-space: nowrap; }
 #maps .share-left.none { color: #ff8aa0; }
 /* The player's own shared maps: how each is doing this week. */
-#map-list .card .shelf-stats { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72em; color: #ff9be6; }
+#map-list .card .shelf-stats { font-size: .72em; color: #ff9be6; }
 
 /* A map's own screen (like it, or report it with a reason) and the heart after a finished shared map: the game's buttons. */
 .r-stars:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 4px 0; }
@@ -919,8 +919,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .card.is-hot { box-shadow: 0 0 0 1px #ff7a5a, 0 0 10px #ff7a5a33; }
 #maps #shared-list .card > .slot { display: none; }
 #maps #shared-list .card > button { align-self: stretch; height: auto; min-height: 0; margin: 0; padding: 0 .2em; font-size: .72em; line-height: 1; }
-#maps #shared-list .card > div { grid-row: 1 / span 2; grid-column: 1; display: grid; grid-template-rows: minmax(1.45em, auto) minmax(1.4em, auto) minmax(1.25em, auto); row-gap: 3px; align-content: center; min-width: 0; }
-#maps #shared-list .card > div > * { min-height: 1.25em; }
+#maps #shared-list .card > div { grid-row: 1 / span 2; grid-column: 1; display: grid; grid-template-rows: 1.45em 1.4em 1.25em; row-gap: 3px; align-content: center; min-width: 0; }
+#maps #shared-list .card > div > * { min-height: 0; overflow: hidden; }
 /* Text inside a card a step smaller than the line it sits on (kept at low specificity, under the lines' own rules). */
 #shared-list .card > div span { font-size: .95em; line-height: 1.25; }
 #shared-list .card > div > span { font-size: 1em; }
@@ -952,13 +952,11 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .map-people .chip.crown.none .ticker { color: #8f84b8; }
 
 /* Line 3: the counts give way when the line is full; the rate and its tier tag always show whole. */
-#maps #shared-list .card .map-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 3px .8em; min-width: 0; font-size: .72em; line-height: 1.2; white-space: nowrap; color: #b9addd; }
-/* Every count shows whole: a full line wraps rather than cutting one short. */
-#maps #shared-list .card .map-stats > span:not(.rate) { flex: none; }
-#maps #shared-list .card .map-stats > .week { flex-shrink: 3; color: #ff9be6; }
-#maps #shared-list .card .map-stats > .stars { flex-shrink: 0; color: #ffd85a; }
-#maps #shared-list .card .map-stats > .secrets { flex-shrink: 0; color: #e8ecf8; letter-spacing: .05em; }
-#maps #shared-list .card .map-stats > .mine { flex-shrink: 0; color: #7dfff0; }
+#maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; color: #b9addd; }
+#maps #shared-list .card .map-stats .week { color: #ff9be6; }
+#maps #shared-list .card .map-stats .stars { color: #ffd85a; }
+#maps #shared-list .card .map-stats .secrets { color: #e8ecf8; letter-spacing: .05em; }
+#maps #shared-list .card .map-stats .mine { color: #7dfff0; }
 #maps #shared-list .card .map-stats > .rate { display: inline-flex; flex: none; align-items: center; gap: .4em; margin-left: auto; color: var(--tier); font-variant-numeric: tabular-nums; }
 /* The % and the tier's colour say what a bar would. */
 #maps #shared-list .map-stats .meter { display: none; }
@@ -1128,10 +1126,9 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   #editor .ed-top > #ed-issues[style*='hidden'], #editor .ed-top > #ed-start-reset[hidden] { display: none; }
 }
 
-/* No "…" anywhere on a map card: names and records wrap onto a second line instead. */
-#maps #shared-list .card .ticker, #maps #shared-list .card .ticker > span { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-#maps #shared-list .card .ticker.is-moving { -webkit-mask-image: none; mask-image: none; }
-#maps #shared-list .card .ticker.is-moving > span { animation: none; transform: none; }
-#maps #shared-list .map-people .chip { height: auto; min-height: 100%; padding: 2px 6px; white-space: normal; line-height: 1.2; }
-#maps #shared-list .map-title { white-space: normal; }
-#map-list .card .shelf-stats { white-space: normal; text-overflow: clip; }
+/* Every card the same height: a line too long scrolls like an LED sign, never wraps or ends in "…". */
+#maps #shared-list .card .map-stats > .ticker { flex: 1 1 auto; min-width: 0; }
+#maps #shared-list .card .map-stats > .ticker > span > span + span { margin-left: .8em; }
+/* The card's general span rule (block, "…") never reaches inside a ticker: it scrolls instead. */
+#maps .card .ticker > span { display: inline-block; max-width: none; overflow: visible; text-overflow: clip; }
+#maps .card .ticker > span > span { display: inline; overflow: visible; }
