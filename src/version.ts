@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.17.5', date: '2026-12-17', title: '유저 맵 전체 쪽수 표시',
+    notes: [
+      '유저 맵 목록 아래 쪽 번호가 「1 / 2+」 대신 전체 쪽수(예: 1 / 6)를 처음부터 보여 줘요',
+    ],
+  },
+  {
     version: '3.17.4', date: '2026-12-17', title: '관리자 바로가기',
     notes: [
       '관리자 계정으로 로그인하면 첫 화면 오른쪽 위에 「관리자」 버튼이 나와 관리 페이지로 바로 들어가요',
