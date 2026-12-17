@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.17.2', date: '2026-12-17', title: '프로필 3×3, 맵 목록 페이지',
+    notes: [
+      '프로필 숫자가 3칸씩 세 줄이 됐어요. 역대 최고 순위와 역대 최고 점수가 새로 보여요',
+      '프로필의 공유한 맵은 4개씩 이전·다음 버튼으로 넘겨 봐요. 페이지를 넘겨도 창 크기는 그대로예요',
+    ],
+  },
+  {
     version: '3.17.1', date: '2026-12-17', title: '프로필 숫자 8칸',
     notes: [
       '프로필에 달린 판, 칭호, 보낸 하트가 더해져 숫자 8칸이 빈칸 없이 PC는 4칸 두 줄, 휴대폰은 2칸 네 줄로 놓여요',
