@@ -59,6 +59,7 @@ export type RiskKind = 'tank' | 'line' | 'far' | 'inside';
 export type GameEvent =
   | PhysEvent
   | { type: 'coin'; kind: CoinKind; points: number; x: number; y: number }
+  | { type: 'secret'; slot: number; x: number; y: number }
   | { type: 'perfectBonus'; points: number; x: number; y: number }
   | { type: 'stompBonus'; points: number; x: number; y: number; chain: number }
   | { type: 'slideBonus'; what: 'dodge' | 'smash'; points: number; x: number; y: number }
@@ -127,6 +128,8 @@ export class Game {
   crumbled = new Set<number>();
   splashed = new Set<number>();
   maxCombo = 0;
+  /** A made map's hidden coins taken this run, one bit a slot. */
+  secrets = 0;
   perfects = 0;
   risks = 0;
   level = 1;
@@ -237,7 +240,9 @@ export class Game {
   /** Share of a made map already run, 0 to 1. */
   get progress(): number | null {
     const g = this.world.goalX;
-    return g === null ? null : Math.max(0, Math.min(1, (this.player.x - START_X) / (g - START_X)));
+    // A practice restart is a shifted copy: counted over the whole course.
+    const from = this.player.pace.from ?? 0;
+    return g === null ? null : Math.max(0, Math.min(1, (this.player.x + from - START_X) / (g + from - START_X)));
   }
 
   private addCombo(): void {
@@ -387,6 +392,12 @@ export class Game {
         // In a blackout every coin is worth twice as much.
         const base = COIN_POINTS * COIN_VALUE[c.kind] * (this.lapEvent === 'night' ? 2 : 1);
         this.events.push({ type: 'coin', kind: c.kind, points: this.award(base), x: c.x, y: c.y });
+      }
+      for (const c of r.secrets ?? []) {
+        if (c.taken || c.x < p.x - 8 || c.x > p.x + PW + 8 || c.y < p.y - PH - 9 || c.y > p.y + 9) continue;
+        c.taken = true;
+        this.secrets |= 1 << c.slot;
+        this.events.push({ type: 'secret', slot: c.slot, x: c.x, y: c.y });
       }
     }
     this.underfoot();

@@ -124,6 +124,20 @@ export function drawDiamond(g: Ctx, x: number, y: number, t: number): void {
   if (Math.floor(t * 5) % 3 === 0) { px('#fff', 9, -2, 1, 5); px('#fff', 7, 0, 5, 1); }
 }
 
+/** A made map's hidden coin: a big silver coin with a star, 13×13 from (x, y); `dim` once taken on an earlier run. */
+export function drawSecret(g: Ctx, x: number, y: number, t: number, dim = false): void {
+  const rows = ['....#####....', '..##.....##..', '.#.........#.', '.#....*....#.', '#....***....#', '#.*********.#', '#...*****...#', '#...**.**...#', '#..**...**..#', '.#.........#.', '.#.........#.', '..##.....##..', '....#####....'];
+  const fill = dim ? '#8a86a0' : '#e8ecf8', star = dim ? '#c9c4dc' : '#ffd85a';
+  rows.forEach((r, j) => {
+    const a = r.indexOf('#'), b = r.lastIndexOf('#');
+    g.fillStyle = INK; g.fillRect(x + a - 1, y + j, b - a + 3, 1);
+    g.fillStyle = fill; g.fillRect(x + a, y + j, b - a + 1, 1);
+    [...r].forEach((ch, i) => { if (ch === '*') { g.fillStyle = star; g.fillRect(x + i, y + j, 1, 1); } });
+  });
+  g.fillStyle = dim ? '#6e6a86' : '#aab2cc'; g.fillRect(x + 2, y + 9, 9, 1);
+  if (!dim && Math.floor(t * 4) % 4 === 0) { g.fillStyle = '#fff'; g.fillRect(x + 3, y + 2, 2, 1); g.fillRect(x + 2, y + 3, 1, 2); }
+}
+
 export function drawQuilt(g: Ctx, x: number, y: number, w: number, style: number, t: number): void {
   g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, 18);
   g.fillStyle = CLOTH[style]!; g.fillRect(x, y, w, 16);

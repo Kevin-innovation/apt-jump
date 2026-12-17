@@ -56,7 +56,8 @@ export const VENT_RISE = 260;
 
 /** half is the distance in pixels by which half the gain is reached. */
 /** lapGear: how much faster each gear of an endless run is (made maps have no gears). */
-export interface Pace { base: number; gain: number; half?: number; stageGain?: number; lapGear?: number }
+/** `from`: how far into the course a shifted copy starts (a practice restart), so its speed is the course's own there. */
+export interface Pace { base: number; gain: number; half?: number; stageGain?: number; lapGear?: number; from?: number }
 // A brisk start (base) with the same top pace as before: what the start gained, the climb gives back.
 export const DEFAULT_PACE: Readonly<Pace> = { base: 200, gain: 120, half: 2400, stageGain: 22, lapGear: 0.04 };
 // The simulation uses only basic arithmetic (no exp or sin), so a replay gives the same run on every engine.
@@ -72,6 +73,7 @@ export function gearAt(pace: Pace, x: number): number { return pace.lapGear ? ge
 /** How much faster the gear makes the pace. */
 export function gearFactor(pace: Pace, x: number): number { return 1 + Math.min(GEAR_MAX, (gearAt(pace, x) - 1) * (pace.lapGear ?? 0)); }
 export function paceSpeed(pace: Pace, x: number): number {
+  if (pace.from) x += pace.from;
   const stages = Math.min(8, Math.floor(Math.max(0, x - 60) / (250 * PX_PER_M)));
   return (pace.base + pace.gain * ease(x, pace.half ?? 6000) + stages * (pace.stageGain ?? 0)) * gearFactor(pace, x);
 }

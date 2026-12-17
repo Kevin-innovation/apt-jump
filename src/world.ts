@@ -11,6 +11,8 @@ export type CoinKind = 'coin' | 'gold' | 'diamond';
 export interface Spike { id: number; x: number; y: number; w: number; h: number }
 export const SPIKE_SIZE = { w: 16, h: 6 } as const;
 export interface Coin { x: number; y: number; kind: CoinKind; taken: boolean }
+/** A made map's hidden coin: up to three, numbered in the map's order (slot 0 to 2), and only counted on a finish. */
+export interface Secret { x: number; y: number; slot: number; taken: boolean }
 /** x is where the runner meets it; y the middle of its movement (top of its box). */
 export interface Enemy { id: number; kind: 'drone' | 'pigeon'; x: number; y: number; amp: number; phase: number; over?: boolean }
 /**
@@ -27,7 +29,7 @@ export interface Vent { x: number; w: number; top: number }
 export interface Puddle { id: number; x: number; w: number }
 export interface Roof {
   id: number; kind: 'building' | 'scaffold'; x: number; w: number; y: number; style: number; seed: number; number: number;
-  obstacles: Obstacle[]; lines: Line[]; coins: Coin[]; powers: Power[]; enemies: Enemy[]; road: Road | null; route?: Route;
+  obstacles: Obstacle[]; lines: Line[]; coins: Coin[]; powers: Power[]; enemies: Enemy[]; road: Road | null; route?: Route; secrets?: Secret[];
   vent?: Vent; puddles?: Puddle[]; spikes?: Spike[];
   /** Gives way under a runner who stays on it too long. */
   cracked?: boolean;

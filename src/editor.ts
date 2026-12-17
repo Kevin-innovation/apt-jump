@@ -1,4 +1,4 @@
-import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoute, drawScaffold, drawSpikes, drawTank } from './art';
+import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoute, drawScaffold, drawSpikes, drawTank } from './art';
 import { POWER_KINDS, POWER_TEXT, type PowerKind } from './items';
 import {
   buildCourse, checkMap, cleanTitle, ITEM_NAMES, ITEM_TYPES, LIMITS, LINE_W, onFloor, segmentStarts, UNIT, maxTestStart,
@@ -22,6 +22,7 @@ const HELP: Record<Tool, string> = {
   spike: '놓을 자리를 누르세요 · 닿으면 바로 끝나요(안전모도 못 막음). 점프로 넘으세요',
   puddle: '놓을 자리를 누르세요 · ↓ 슬라이드로 지나가면 물보라 가속',
   drone: '놓을 자리를 누르세요', pigeon: '놓을 자리를 누르세요',
+  secret: '맵에 3개까지 숨겨요 · 먹고 완주해야 모은 것으로 쳐요',
 };
 
 /** Pixel colours for the form's little icons. */
@@ -87,7 +88,7 @@ export class Editor {
       coin: [9, 9], gold: [9, 9], diamond: [13, 11], ac: [18, 13], tank: [38, 33], line: [24, 22], drone: [26, 12], pigeon: [18, 15],
       box: [16, 14], bar: [26, 20], spike: [18, 9], puddle: [22, 6],
     };
-    const [w, h] = sizes[tool] ?? (POWER_KINDS.includes(tool as PowerKind) ? [19, 19] : [11, 11]);
+    const [w, h] = tool === 'secret' ? [15, 15] : sizes[tool] ?? (POWER_KINDS.includes(tool as PowerKind) ? [19, 19] : [11, 11]);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     c.className = 'tool-pic';
@@ -101,6 +102,7 @@ export class Editor {
       case 'coin': g.drawImage(this.sprites.coin[0]!, 1, 1); break;
       case 'gold': g.drawImage(this.sprites.gold[0]!, 1, 1); break;
       case 'diamond': drawDiamond(g, 1, 2, 1); break;
+      case 'secret': drawSecret(g, 1, 1, 1); break;
       case 'ac': drawAc(g, 1, 1, 0); break;
       case 'tank': drawTank(g, 1, 1); break;
       case 'line': g.fillStyle = '#f5ead8'; g.fillRect(0, 1, w, 1); drawQuilt(g, 3, 2, 18, 0, 0); break;
@@ -517,6 +519,7 @@ export class Editor {
         if (c.kind === 'diamond') drawDiamond(g, c.x - cx - 5, c.y - cy - 4, this.t);
         else g.drawImage(this.sprites[c.kind === 'gold' ? 'gold' : 'coin'][0]!, c.x - cx - 3, c.y - cy - 3);
       }
+      for (const c of r.secrets ?? []) drawSecret(g, c.x - cx - 6, c.y - cy - 6, this.t);
       for (const w of r.powers) drawPower(g, w.kind, w.x - cx, w.y - cy, this.t);
       for (const e of r.enemies) (e.kind === 'drone' ? drawDrone : drawPigeon)(g, e.x - cx, e.y - cy, this.t);
     }

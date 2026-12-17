@@ -8,7 +8,7 @@ import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
 import { weekEnd, weekKey } from '../week';
-import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo } from './types';
+import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo, type MapMine } from './types';
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 import { ProfileView, runnerPicture } from './profileview';
@@ -100,6 +100,10 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   row.title = '3.7.1부터 센 값이에요';
   const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
   if (m.weekStarts) parts.push(['week', `주간 ${num(m.weekStarts)}`]);
+  parts.push(['stars', `★${m.stars ?? 1}`]);
+  // Hidden coins: filled for each one the player holds.
+  if (m.secrets) parts.push(['secrets', Array.from({ length: m.secrets }, (_, i) => ((m.my?.coins ?? 0) >> i & 1 ? '◆' : '◇')).join('')]);
+  if (m.my && m.my.attempts) parts.push(['mine', m.my.best >= 100 ? '완주 ✓' : `내 ${m.my.best}%`]);
   for (const [cls, text] of parts) {
     const s = document.createElement('span');
     s.className = cls;
@@ -602,6 +606,33 @@ export class OnlineScreens {
     b.dataset.map = id;
   }
 
+  /** After a verified clear of someone else's map: 1 to 10 stars for how hard it was, changeable. */
+  offerStars(id: string | null, vote = 0): void {
+    const box = $('r-stars');
+    box.hidden = true;
+    box.querySelectorAll('button').forEach((b) => b.remove());
+    if (!id || !this.online || !this.signedIn) return;
+    const label = box.firstElementChild as HTMLElement;
+    const mark = (n: number) => box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === n)));
+    for (let n = 1; n <= 10; n++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = String(n);
+      b.title = `별 ${n}개`;
+      b.addEventListener('click', () => {
+        mark(n);
+        this.online!.rateMap(id, n).then(
+          (r) => { label.textContent = `별 ${n}개를 줬어요 · 평균 ★${r.stars.toFixed(1)} (${num(r.votes)}명)`; },
+          (e) => { label.textContent = errorText(e); },
+        );
+      });
+      box.append(b);
+    }
+    label.textContent = '난이도 별점 (1 쉬움 ~ 10 극악)';
+    mark(vote);
+    box.hidden = false;
+  }
+
   async refreshTimes(): Promise<void> {
     const mine = $('mt-mine'), ticket = ++this.timesTicket;
     const older = this.older;
@@ -850,7 +881,13 @@ export class OnlineScreens {
     } catch (e) { this.tell(errorText(e)); }
   }
 
+  /** What the cards last said about each map: the player's own counts on it, and whether it is theirs. */
+  private infos = new Map<string, SharedMapInfo>();
+  mineOf(id: string): MapMine | undefined { return this.infos.get(id)?.my; }
+  isMine(id: string): boolean { return !!this.infos.get(id)?.mine; }
+
   private card(m: SharedMapInfo): HTMLElement {
+    this.infos.set(m.id, m);
     // Play and records at the right end of every card; one's own map has taking it down left of them.
     const play: Parameters<typeof mapCard>[2] = [
       ['플레이', () => void this.open(m.id, (map) => this.maps.playShared ? this.maps.playShared(map, m.id) : this.maps.play(map, null)), true],
