@@ -57,7 +57,9 @@ export default defineSchema({
     likes: v.optional(v.number()), reports: v.optional(v.number()),
   }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
-  mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
+  mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
+  // Who has played a shared map at least once (a run issued, signed in): only they may give it a heart. Kept for good.
+  mapPlays: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
   // A report of a shared map, for the admin to look at.
   // reason: 'name' (an unfit name), 'impossible' (can't be finished) or 'other'; absent on reports from before reasons.
   mapReports: defineTable({ mapId: v.id('maps'), userId: v.id('users'), reason: v.optional(v.string()) }).index('by_map_user', ['mapId', 'userId']),

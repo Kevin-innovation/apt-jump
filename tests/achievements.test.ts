@@ -38,11 +38,11 @@ describe('achievements', () => {
   it('refuses forged claims and players who cannot play', async () => {
     const { t, player } = await setup();
     const guest = await t.query(ach.catalog, {});
-    expect(ACHIEVEMENTS).toHaveLength(105);
-    expect(TITLES).toHaveLength(72);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(105);
-    expect(new Set(TITLES.map((x) => x.id)).size).toBe(72);
-    expect(new Set(TITLES.map((x) => x.name)).size).toBe(72);
+    expect(ACHIEVEMENTS).toHaveLength(114);
+    expect(TITLES).toHaveLength(81);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(114);
+    expect(new Set(TITLES.map((x) => x.id)).size).toBe(81);
+    expect(new Set(TITLES.map((x) => x.name)).size).toBe(81);
     // Pages of three across: every rarity's titles and every stat's achievements a multiple of three.
     const count = (keys: string[]) => Object.values(keys.reduce<Record<string, number>>((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {}));
     expect(count(TITLES.map((x) => String(titleLook(x.id)?.rank))).every((n) => n % 3 === 0)).toBe(true);
@@ -55,8 +55,8 @@ describe('achievements', () => {
     expect(TITLES.map((x) => x.id)).toEqual(expect.arrayContaining(kept));
     const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
     expect(TITLES.every((x) => x.requires.every((need) => ids.has(need)))).toBe(true);
-    expect(guest.achievements).toHaveLength(105);
-    expect(guest.titles).toHaveLength(72);
+    expect(guest.achievements).toHaveLength(114);
+    expect(guest.titles).toHaveLength(81);
     expect(guest.participants).toBe(0);
     expect(guest.achievements.find((a: { id: string }) => a.id === 'first-run'))
       .toMatchObject({ unlocked: false, progress: 0, earned: 0, percent: 0 });

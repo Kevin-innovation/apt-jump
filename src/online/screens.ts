@@ -47,6 +47,8 @@ function heading(text: string): HTMLElement {
   return h;
 }
 /** The shared list's orders: each press of the button moves to the next. */
+/** The ranking's boards: the week's runs, first places on shared maps, hearts on them. */
+type Board = 'week' | 'maps' | 'hearts';
 /** Maps one more page of search results asks for. */
 const FIND_STEP = 40;
 const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순', liked: '좋아요순' };
@@ -243,7 +245,7 @@ export class OnlineScreens {
   private sharedPages = new Pager($('shared-list'), $('shared-pager'), MAPS_PER_PAGE);
   private sharedItems: HTMLElement[] = [];
   /** Which board the ranking screen shows. */
-  private boardKind: 'week' | 'maps' = 'week';
+  private boardKind: Board = 'week';
   /** The latest view: every map read so far in list order, the badge holders' cards, and how far the feed is open. */
   private latest = emptyLatest();
   /** The player's own map cards, from the shelf: each has a share button to bring to life. */
@@ -256,6 +258,7 @@ export class OnlineScreens {
     $('rank-logout').addEventListener('click', () => this.signOut());
     $('rank-week').addEventListener('click', () => this.showBoard('week'));
     $('rank-maps').addEventListener('click', () => this.showBoard('maps'));
+    $('rank-hearts').addEventListener('click', () => this.showBoard('hearts'));
     const form = $('nick-form') as HTMLFormElement;
     form.addEventListener('submit', (e) => { e.preventDefault(); void this.rename(); });
     ($('map-rename-title') as HTMLInputElement).maxLength = LIMITS.title;
@@ -420,18 +423,19 @@ export class OnlineScreens {
   }
 
   /** The ranking screen on one of its boards; `fromMaps` offers the way back to the map list. */
-  openRanking(kind: 'week' | 'maps' = 'week', fromMaps = false): void {
+  openRanking(kind: Board = 'week', fromMaps = false): void {
     this.say('');
     $('rank-to-maps').hidden = !fromMaps;
     this.showBoard(kind);
     this.refresh();
   }
 
-  private showBoard(kind: 'week' | 'maps'): void {
+  private showBoard(kind: Board): void {
     if (this.boardKind !== kind) this.rankPages.set([note('불러오는 중입니다.')]);
     this.boardKind = kind;
     $('rank-week').setAttribute('aria-selected', String(kind === 'week'));
     $('rank-maps').setAttribute('aria-selected', String(kind === 'maps'));
+    $('rank-hearts').setAttribute('aria-selected', String(kind === 'hearts'));
     $('rank-mine').textContent = '';
     if (!$('ranking').hidden) void this.refreshBoard();
   }
@@ -450,7 +454,7 @@ export class OnlineScreens {
   }
 
   async refreshBoard(): Promise<void> {
-    if (this.boardKind === 'maps') { await this.refreshLeaders(); return; }
+    if (this.boardKind !== 'week') { await this.refreshLeaders(); return; }
     const mine = $('rank-mine');
     this.countdown();
     if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
@@ -470,20 +474,24 @@ export class OnlineScreens {
     }
   }
 
-  /** Players by how many shared maps they hold first place on. */
+  /** Players by how many shared maps they hold first place on, or makers by the hearts on their maps. */
   private async refreshLeaders(): Promise<void> {
-    const mine = $('rank-mine'), info = $('rank-reset');
-    info.textContent = '공유 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.';
+    const mine = $('rank-mine'), info = $('rank-reset'), kind = this.boardKind, hearts = kind === 'hearts';
+    const how = hearts ? '제작자마다 공유한 맵들이 받은 하트를 모두 더해요.' : '맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.';
+    info.textContent = how;
     if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
     const ticket = ++this.ticket;
     try {
-      const b = await this.online.mapLeaders();
-      if (ticket !== this.ticket || this.boardKind !== 'maps') return;
-      const tied = tieBoard(b.top, `${num(b.top[0]?.firsts ?? 0)}개 맵 1등`);
-      const rows = b.top.map((r) => boardRow(r, `1등 ${num(r.firsts)}개`, '', !!tied));
-      info.textContent = `공유 맵 ${num(b.maps)}개 · 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.`;
-      this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note('아직 1등 기록이 있는 맵이 없어요.')], true);
-      mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${num(b.mine.firsts)}개 맵 1등` : this.signedIn ? '아직 1등인 맵이 없어요. 도전해 보세요!' : '로그인하고 맵을 완주하면 순위에 올라요.';
+      const b = await this.online.mapLeaders(hearts ? 'hearts' : 'firsts');
+      if (ticket !== this.ticket || this.boardKind !== kind) return;
+      const count = (n: number) => (hearts ? `♥ ${num(n)}` : `1등 ${num(n)}개`);
+      const tied = tieBoard(b.top, hearts ? `하트 ${num(b.top[0]?.firsts ?? 0)}개` : `${num(b.top[0]?.firsts ?? 0)}개 맵 1등`);
+      const rows = b.top.map((r) => boardRow(r, count(r.firsts), '', !!tied));
+      info.textContent = `공유 맵 ${num(b.maps)}개 · ${how}`;
+      this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note(hearts ? '아직 하트를 받은 맵이 없어요.' : '아직 1등 기록이 있는 맵이 없어요.')], true);
+      mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${hearts ? `하트 ${num(b.mine.firsts)}개` : `${num(b.mine.firsts)}개 맵 1등`}`
+        : hearts ? (this.signedIn ? '아직 내 맵이 받은 하트가 없어요.' : '로그인하고 맵을 공유하면 하트를 받을 수 있어요.')
+        : this.signedIn ? '아직 1등인 맵이 없어요. 도전해 보세요!' : '로그인하고 맵을 완주하면 순위에 올라요.';
     } catch (e) {
       if (ticket !== this.ticket) return;
       this.rankPages.set([note(errorText(e))]);
@@ -527,7 +535,8 @@ export class OnlineScreens {
     like.setAttribute('aria-pressed', String(s.liked));
     // Always pressable (signed out, a press says to sign in), never greyed out: only one's own map can't be liked.
     like.disabled = s.mine;
-    like.title = s.mine ? '내 맵이에요' : '';
+    like.classList.toggle('unplayed', !s.mine && this.signedIn && !s.played && !s.liked);
+    like.title = s.mine ? '내 맵이에요' : this.signedIn && !s.played && !s.liked ? '한 번 플레이하면 누를 수 있어요' : '';
     report.hidden = s.mine;
     report.disabled = s.reported;
     report.textContent = s.reported ? '신고함' : '신고';
@@ -537,6 +546,7 @@ export class OnlineScreens {
     const id = this.timesOf, b = $('mt-like') as HTMLButtonElement;
     if (!id || !this.online || b.disabled) return;
     if (!this.signedIn) { $('mt-mine').textContent = '로그인하면 좋아요와 신고를 할 수 있어요.'; return; }
+    if (b.classList.contains('unplayed')) { $('mt-mine').textContent = '한 번 플레이한 맵에만 하트를 누를 수 있어요.'; return; }
     b.disabled = true;
     try { await this.online.likeMap(id); } catch (e) { $('mt-mine').textContent = errorText(e); }
     await this.refreshSocial();
@@ -896,18 +906,22 @@ export class OnlineScreens {
     b.type = 'button';
     b.className = 'card-like';
     let liked = !!m.liked, likes = m.likes ?? 0;
+    // Not played yet: still pressable (it says why), shown plainer.
+    const open = () => !!m.played || liked;
     const show = () => {
       b.textContent = `${liked ? '♥' : '♡'} ${num(likes)}`;
       b.setAttribute('aria-pressed', String(liked));
       b.setAttribute('aria-label', `좋아요 ${likes}개${liked ? ', 누름' : ''}`);
+      b.classList.toggle('unplayed', !m.mine && this.signedIn && !open());
+      b.title = m.mine ? '내 맵이에요' : this.signedIn && !open() ? '한 번 플레이하면 누를 수 있어요' : '좋아요';
     };
     show();
     b.disabled = !!m.mine;
-    b.title = m.mine ? '내 맵이에요' : '좋아요';
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.online || b.disabled) return;
       if (!this.signedIn) { this.tell('로그인하면 좋아요와 신고를 할 수 있어요.'); return; }
+      if (!open()) { this.tell('한 번 플레이한 맵에만 하트를 누를 수 있어요.'); return; }
       b.disabled = true;
       this.online.likeMap(m.id).then((r) => { liked = r.liked; likes = r.likes; show(); }, (err) => this.tell(errorText(err))).finally(() => { b.disabled = false; });
     });

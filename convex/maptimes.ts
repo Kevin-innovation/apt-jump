@@ -8,7 +8,7 @@ import { components, internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { weekKey } from '../src/week';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { refreshHolder } from './maps';
+import { notePlay, refreshHolder } from './maps';
 import { requirePlayer, touch } from './users';
 
 // Best completion times of published maps. They belong to one version of a map's content (its bodyId), for all time.
@@ -89,6 +89,7 @@ export const start = mutation({
     await ctx.db.patch(mapId, { rateAttempts: (map.rateAttempts ?? 0) + 1 });
     // The maker's own starts don't make their map popular (it pays them when the week ends).
     if (map.ownerId !== userId) await countWeek(ctx, mapId);
+    await notePlay(ctx, mapId, userId);
     await touch(ctx, userId, true);
     return { runId, json: serializeMap({ ...parsed, title: map.title }) };
   },

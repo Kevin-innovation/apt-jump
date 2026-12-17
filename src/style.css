@@ -952,3 +952,5 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 }
 /* One's own map's heart, and a report already sent: plain, not faded. */
 #mt-like:disabled, #mt-report:disabled { opacity: 1; cursor: default; color: #a99bd6; border-color: #5a4a90; }
+/* A heart for a map not played yet: pressable (it says to play first), drawn plainer. */
+#maps #shared-list .card .card-like.unplayed, #mt-like.unplayed { color: #b9a3c4; border-color: #6a4a78; border-style: dashed; }

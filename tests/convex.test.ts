@@ -312,18 +312,24 @@ describe('shared maps', () => {
     await expect(t.mutation(api.maps.remove, { id })).rejects.toThrow('로그인');
     expect(await share(a.as, changed, id)).toBe(id);
     expect(JSON.parse((await t.query(api.maps.get, { id }))!).title).toBe('바꾼 이름');
-    // Liked and reported by another player; the maker can do neither.
+    // Liked (once played) and reported by another player; the maker can do neither.
+    await expect(b.as.mutation(api.maps.like, { id })).rejects.toThrow('플레이한 맵');
+    await b.as.mutation(api.maptimes.start, { mapId: id, version: SIM_VERSION });
     expect(await b.as.mutation(api.maps.like, { id })).toEqual({ liked: true, likes: 1 });
+    // The heart gives the maker their first received-heart goal, and the giver their first sent one, at once.
+    const got = await t.run(async (ctx) => (await ctx.db.query('achievementUnlocks').collect()).map((u) => [u.userId, u.achievementId]));
+    expect(got).toEqual(expect.arrayContaining([[a.id, 'hearts-1'], [b.id, 'given-1']]));
+    expect(await t.query(api.maps.leaders, { by: 'hearts' })).toMatchObject({ top: [{ rank: 1, firsts: 1 }] });
     await expect(a.as.mutation(api.maps.like, { id })).rejects.toThrow('내가 올린');
     await b.as.mutation(api.maps.report, { id, reason: 'name' });
     await b.as.mutation(api.maps.report, { id, reason: 'other' });
-    expect(await b.as.query(api.maps.social, { id })).toEqual({ likes: 1, liked: true, reported: true, mine: false });
+    expect(await b.as.query(api.maps.social, { id })).toEqual({ likes: 1, liked: true, reported: true, mine: false, played: true });
     expect((await t.run((ctx) => ctx.db.get(id)))!.reports).toBe(1);
     await a.as.mutation(api.maps.remove, { id });
     expect(await t.query(api.maps.get, { id })).toBeNull();
     // Only the content that was replaced stays, for the times made on it; likes and reports go with the map.
     expect(await t.run((ctx) => ctx.db.query('mapBodies').collect())).toHaveLength(1);
-    expect(await t.run(async (ctx) => [...await ctx.db.query('mapLikes').collect(), ...await ctx.db.query('mapReports').collect()])).toEqual([]);
+    expect(await t.run(async (ctx) => [...await ctx.db.query('mapLikes').collect(), ...await ctx.db.query('mapReports').collect(), ...await ctx.db.query('mapPlays').collect()])).toEqual([]);
   });
   it('must be valid, playable and small', async () => {
     const { a } = await setup();

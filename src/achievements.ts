@@ -9,9 +9,14 @@ export interface VerifiedRunStats {
   perfects: number;
 }
 
-/** 'honor': given by the server when a week ends (its winners), never by a run's numbers. */
-export type AchievementStat = 'runs' | keyof VerifiedRunStats | 'honor';
-type RunStat = Exclude<AchievementStat, 'honor'>;
+/**
+ * 'honor': given by the server when a week ends (its winners). 'hearts': hearts the player's shared maps have,
+ * 'given': shared maps the player has a heart on; both given by the server as hearts come. None from a run's numbers.
+ */
+export type AchievementStat = 'runs' | keyof VerifiedRunStats | 'honor' | 'hearts' | 'given';
+/** Stats no run reaches. */
+export const SOCIAL_STATS: readonly AchievementStat[] = ['honor', 'hearts', 'given'];
+type RunStat = Exclude<AchievementStat, 'honor' | 'hearts' | 'given'>;
 
 export interface Achievement {
   id: string;
@@ -32,6 +37,9 @@ export interface AchievementTotals extends VerifiedRunStats {
   runs: number;
   /** Never counted: honours are given one by one. */
   honor?: number;
+  /** Hearts on the player's shared maps, and shared maps they have a heart on: worked out by the server. */
+  hearts?: number;
+  given?: number;
 }
 
 const comma = (n: number): string => n.toLocaleString('ko-KR');
@@ -71,6 +79,24 @@ const LADDERS: readonly Ladder[] = [
     name: (n) => `${n}콤보`, description: (n) => `한 판에서 ${n}콤보` },
   { stat: 'perfects', goals: [20, 30, 50, 75, 100, 150, 200, 300, 500, 750],
     name: (n) => `퍼펙트 ${n}회`, description: (n) => `퍼펙트 착지 ${n}회` },
+  // 3.14.0: hearts. Small goals: few maps and players yet.
+  { stat: 'hearts', goals: [1, 5, 10, 25, 50, 100],
+    name: (n) => `받은 하트 ${n}개`, description: (n) => `내가 공유한 맵들이 하트 ${n}개 받기` },
+  { stat: 'given', goals: [1, 10, 30],
+    name: (n) => `하트 ${n}개 보내기`, description: (n) => `플레이한 공유 맵 ${n}개에 하트 누르기` },
+];
+
+/** Heart titles: [id, name, achievements it asks for, rarity]. Three to each rarity, so every rarity stays a multiple of three. */
+export const HEART_TITLES: readonly [string, string, readonly string[], 2 | 4 | 6][] = [
+  ['heart-first', '첫 하트', ['hearts-1'], 2],
+  ['heart-cheer', '응원단', ['given-1'], 2],
+  ['heart-buzz', '입소문', ['hearts-5'], 2],
+  ['heart-loved', '사랑받는 설계자', ['hearts-10'], 4],
+  ['heart-courier', '하트 배달부', ['given-10'], 4],
+  ['heart-popular', '인기 설계자', ['hearts-25'], 4],
+  ['heart-collector', '하트 수집가', ['hearts-50'], 6],
+  ['heart-everyone', '모두의 맵', ['hearts-100'], 6],
+  ['heart-evangelist', '하트 전도사', ['given-30', 'hearts-25'], 6],
 ];
 
 /** [achievement id, its name, how it is earned, the title it gives]. */
@@ -173,12 +199,13 @@ export const TITLES: readonly Title[] = [
   })),
   ...DUOS.map(([id, name, a, b, n]) => ({ id, name, requires: [...ladderIds(a).slice(0, n), ...ladderIds(b).slice(0, n)] })),
   // Every goal a run can reach: honours are not part of it.
-  { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.filter((a) => a.stat !== 'honor').map((a) => a.id) },
+  { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.filter((a) => !SOCIAL_STATS.includes(a.stat)).map((a) => a.id) },
   { id: 'debut', name: '옥상 데뷔', requires: ['first-run', 'slide-1', 'distance-1000'] },
   { id: 'horizon', name: '수평선 너머', requires: ACHIEVEMENTS.filter((a) => a.stat === 'distance').map((a) => a.id) },
   // 초월: above 신화, each at a goal of its stat's own ladder.
   ...TRANSCENDENT.map(([id, name, stat, goal]) => ({ id, name, requires: ACHIEVEMENTS.filter((a) => a.stat === stat && a.goal <= goal).map((a) => a.id) })),
   ...HONORS.map(([id, , , name]) => ({ id: `title-${id}`, name, requires: [id] })),
+  ...HEART_TITLES.map(([id, name, requires]) => ({ id, name, requires })),
 ];
 
 /** An achievement's rarity, 1 (일반) to 6 (신화): how far up its own stat's ladder it stands. */
