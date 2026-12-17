@@ -37,11 +37,11 @@ describe('achievements', () => {
   it('refuses forged claims and players who cannot play', async () => {
     const { t, player } = await setup();
     const guest = await t.query(ach.catalog, {});
-    expect(ACHIEVEMENTS).toHaveLength(84);
-    expect(TITLES).toHaveLength(57);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(84);
-    expect(new Set(TITLES.map((x) => x.id)).size).toBe(57);
-    expect(new Set(TITLES.map((x) => x.name)).size).toBe(57);
+    expect(ACHIEVEMENTS).toHaveLength(98);
+    expect(TITLES).toHaveLength(62);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(98);
+    expect(new Set(TITLES.map((x) => x.id)).size).toBe(62);
+    expect(new Set(TITLES.map((x) => x.name)).size).toBe(62);
     // Players have these equipped: they must keep existing.
     const stats = ['runs', 'score', 'distance', 'slides', 'stomps', 'maxCombo', 'perfects'];
     const kept = ['runner', 'slipper', 'legend', 'runs-tier7', ...stats.flatMap((s) => [1, 3, 5].map((n) => `${s}-tier${n}`)),
@@ -50,8 +50,8 @@ describe('achievements', () => {
     expect(TITLES.map((x) => x.id)).toEqual(expect.arrayContaining(kept));
     const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
     expect(TITLES.every((x) => x.requires.every((need) => ids.has(need)))).toBe(true);
-    expect(guest.achievements).toHaveLength(84);
-    expect(guest.titles).toHaveLength(57);
+    expect(guest.achievements).toHaveLength(98);
+    expect(guest.titles).toHaveLength(62);
     expect(guest.participants).toBe(0);
     expect(guest.achievements.find((a: { id: string }) => a.id === 'first-run'))
       .toMatchObject({ unlocked: false, progress: 0, earned: 0, percent: 0 });

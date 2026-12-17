@@ -232,3 +232,22 @@
 .achievement-view .achievement-badge-pick.is-worn { color: #1a1230; background: var(--rc, #7dfff0); }
 .achievement-view .achievement-category b { display: inline-flex; align-items: center; gap: 4px; }
 .achievement-view .achievement-category b svg { width: 11px; height: 11px; flex: none; }
+/* 초월: the holographic card, a rainbow frame cycling, the rarity's name split red and cyan. */
+.achievement-view .rar.r7 { --rc: #9ff5ff; border-color: var(--rc);
+  box-shadow: inset 0 0 0 2px #140c2e, inset 0 0 0 3px #ffffff88, 0 0 18px #7dfff055, 0 0 30px #ff9be644;
+  background: linear-gradient(120deg, #ff6b8b1f, #ffd85a1f 25%, #7dfff01f 50%, #d3b8ff1f 75%), linear-gradient(165deg, #12062a 0%, #062a3a 100%); }
+.achievement-view .rar.is-unlocked.r7, .achievement-view .rar.is-equipped.r7 {
+  background: linear-gradient(120deg, #ff6b8b40, #ffd85a40 25%, #7dfff040 50%, #d3b8ff40 75%), linear-gradient(165deg, #2a0f4a 0%, #062a3a 100%);
+  box-shadow: inset 0 0 0 2px #140c2e, inset 0 0 0 3px #ffffffaa, 0 0 24px #7dfff088, 0 0 36px #ff9be655; }
+.achievement-view .rar.r7::after {
+  top: -10%; bottom: -10%; left: 0; width: 38%; transform: translateX(-140%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, #ffffff88, #7dfff066, transparent);
+}
+.achievement-view .rar.r7 .achievement-card-name { color: #ffffff; text-shadow: -1px 0 #ff4f9a, 1px 0 #4ff0ff; }
+.achievement-view .achievement-title-rarity.rarity-7 { color: #ffffff; text-shadow: -1px 0 #ff4f9a, 1px 0 #4ff0ff, 0 0 6px #7dfff0; }
+.achievement-view .achievement-title-card.is-unlocked.is-rank-7 { border-color: #9ff5ff; box-shadow: 0 0 16px #7dfff066; }
+@media (prefers-reduced-motion: no-preference) {
+  .achievement-view .rar.r7::after { animation: rar-shine 2.4s ease-in-out infinite; }
+  .achievement-view .rar.r7 { animation: rar-holo 1.2s steps(1, end) infinite; }
+}
+@keyframes rar-holo { 0% { border-color: #ff6b8b; } 20% { border-color: #ffd85a; } 40% { border-color: #7dfff0; } 60% { border-color: #8fc2ff; } 80% { border-color: #d3b8ff; } }

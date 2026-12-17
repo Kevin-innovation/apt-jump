@@ -135,3 +135,54 @@
   0%, 100% { opacity: .25; }
   50% { opacity: 1; }
 }
+
+/*
+ * 초월: above 신화. A holographic plate: rainbow foil drifting across a deep night, a rainbow frame in a white ring,
+ * letters split red and cyan at the edges. Each stat adds its own motion: an equalizer for combos, sparks rising for
+ * perfect landings, a streak of light along the floor for slides.
+ */
+.title-rank-7.title-rank-7 {
+  color: #ffffff;
+  border-color: transparent;
+  background:
+    linear-gradient(135deg, #12062a, #2a0f4a 50%, #062a3a) padding-box,
+    linear-gradient(90deg, #ff6b8b, #ffd85a, #7dfff0, #8fc2ff, #d3b8ff, #ff6b8b) border-box;
+  box-shadow: inset 0 0 0 1px #140c2e, 0 0 0 2px #140c2e, 0 0 0 3px #ffffffcc, 0 0 0 4px var(--edge),
+    0 0 12px var(--edge), 0 0 26px #ff9be688;
+  text-shadow: -1px 0 #ff4f9a, 1px 0 #4ff0ff, 0 0 8px #ffffffcc;
+}
+/* The foil: soft rainbow bands twice the plate's width, so sliding it by half loops without a seam. */
+.title-rank-7.title-rank-7::before {
+  inset: 0 auto 0 0;
+  width: 200%;
+  background: repeating-linear-gradient(90deg, #ff6b8b40 0, #ffd85a40 6.25%, #7dfff040 12.5%, #d3b8ff40 18.75%, #ff6b8b40 25%);
+}
+.title-rank-7.title-rank-7::after { background: linear-gradient(105deg, transparent, #ffffffaa, #7dfff088, transparent); }
+.title-rank-7.title-theme-maxCombo::after {
+  left: 0; width: 100%; transform: scaleY(.5); transform-origin: bottom;
+  background: repeating-linear-gradient(90deg, #ff9be688 0 3px, transparent 3px 7px);
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 85%);
+  mask-image: linear-gradient(to top, #000, transparent 85%);
+}
+.title-rank-7.title-theme-perfects::after {
+  left: 0; width: 100%; opacity: 0;
+  background:
+    linear-gradient(#ffffff, #ffffff) 8% 92% / 2px 2px no-repeat, linear-gradient(#d3b8ff, #d3b8ff) 27% 70% / 2px 2px no-repeat,
+    linear-gradient(#ffd85a, #ffd85a) 46% 96% / 1px 1px no-repeat, linear-gradient(#ffffff, #ffffff) 63% 78% / 2px 2px no-repeat,
+    linear-gradient(#9ff5ff, #9ff5ff) 81% 94% / 2px 2px no-repeat, linear-gradient(#ffffff, #ffffff) 94% 66% / 1px 1px no-repeat;
+}
+.title-rank-7.title-theme-slides::after {
+  top: auto; bottom: 1px; height: 2px; width: 40%;
+  background: linear-gradient(90deg, transparent, #b8f27a, #ffffff);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .title-rank-7.title-rank-7::before { animation: title-foil 5s linear infinite; }
+  .title-rank-7.title-rank-7::after { animation-duration: 2.2s; }
+  .title-rank-7.title-theme-maxCombo::after { animation: title-eq .5s steps(3, end) infinite alternate; }
+  .title-rank-7.title-theme-perfects::after { animation: title-rise 2.4s linear infinite; }
+  .title-rank-7.title-theme-slides::after { animation: title-skid 1.4s linear infinite; }
+}
+@keyframes title-foil { to { transform: translateX(-50%); } }
+@keyframes title-eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+@keyframes title-rise { 0% { transform: translateY(20%); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-90%); opacity: 0; } }
+@keyframes title-skid { from { transform: translateX(-110%); } to { transform: translateX(260%); } }

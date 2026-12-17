@@ -125,7 +125,10 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   const tag = document.createElement('em');
   tag.className = `tier ${tier}`;
   tag.textContent = label;
-  rateEl.append(meter, `완주율 ${started ? `${rate}%` : '-'}`, tag);
+  const text = document.createElement('span');
+  text.className = 'rate-text';
+  text.textContent = `완주율 ${started ? `${rate}%` : '-'}`;
+  rateEl.append(meter, text, tag);
   row.append(rateEl);
   return row;
 }

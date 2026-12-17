@@ -74,8 +74,16 @@ const LADDERS: readonly Ladder[] = [
  * already paid by them) stay as they were. Scores grew several times over with gears in 3.0.
  */
 const EXTRA: readonly (Achievement & { rank: number })[] = [
-  [1_000_000, 5], [2_000_000, 6], [3_000_000, 6], [5_000_000, 6],
-].map(([goal, rank]) => ({ id: `score-${goal}`, name: `점수 ${comma(goal!)}`, description: `일반 판에서 ${comma(goal!)}점`, stat: 'score' as const, goal: goal!, rank: rank! }));
+  ...[[1_000_000, 5], [2_000_000, 6], [3_000_000, 6], [5_000_000, 6]]
+    .map(([goal, rank]) => ({ id: `score-${goal}`, name: `점수 ${comma(goal!)}`, description: `일반 판에서 ${comma(goal!)}점`, stat: 'score' as const, goal: goal!, rank: rank! })),
+  // 3.9.1: the combo, perfect and slide ladders had been outrun (a 1,950 combo, 1,294 perfects, 230 slides).
+  ...[[300, 5], [400, 5], [500, 6], [750, 6], [1000, 6], [1500, 6], [2000, 6]]
+    .map(([goal, rank]) => ({ id: `maxCombo-${goal}`, name: `${comma(goal!)}콤보`, description: `한 판에서 ${comma(goal!)}콤보`, stat: 'maxCombo' as const, goal: goal!, rank: rank! })),
+  ...[[1000, 6], [1500, 6], [2000, 6], [3000, 6]]
+    .map(([goal, rank]) => ({ id: `perfects-${goal}`, name: `퍼펙트 ${comma(goal!)}회`, description: `퍼펙트 착지 ${comma(goal!)}회`, stat: 'perfects' as const, goal: goal!, rank: rank! })),
+  ...[[150, 5], [200, 6], [300, 6]]
+    .map(([goal, rank]) => ({ id: `slides-${goal}`, name: `슬라이드 ${goal}회`, description: `장애물 슬라이드 성공 ${goal}회`, stat: 'slides' as const, goal: goal!, rank: rank! })),
+];
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
   ...CORE,
@@ -118,7 +126,16 @@ const DUOS: readonly [string, string, AchievementStat, AchievementStat, number][
   ['duo-spotlight', '스포트라이트', 'score', 'perfects', 9],
 ];
 
-/** 57 titles: the original three, six tiers per stat, five cross-stat ranks, six pairs and a crown. */
+/** The 초월 titles: [id, name, stat, goal reached on its ladder]. */
+export const TRANSCENDENT: readonly [string, string, AchievementStat, number][] = [
+  ['x-combo-1000', '천 개의 박자', 'maxCombo', 1000],
+  ['x-combo-2000', '끝나지 않는 노래', 'maxCombo', 2000],
+  ['x-perfects-1500', '중력의 예외', 'perfects', 1500],
+  ['x-perfects-3000', '착지의 신', 'perfects', 3000],
+  ['x-slides-300', '마찰 없는 세계', 'slides', 300],
+];
+
+/** 57 titles, then the 초월 ones: the original three, six tiers per stat, five cross-stat ranks, six pairs and a crown. */
 export const TITLES: readonly Title[] = [
   { id: 'runner', name: '새벽의 러너', requires: ['first-run'] },
   { id: 'slipper', name: '슬라이드 장인', requires: ['slide-1', 'slide-10', 'stomp-10'] },
@@ -134,6 +151,8 @@ export const TITLES: readonly Title[] = [
   })),
   ...DUOS.map(([id, name, a, b, n]) => ({ id, name, requires: [...ladderIds(a).slice(0, n), ...ladderIds(b).slice(0, n)] })),
   { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.map((a) => a.id) },
+  // 초월: above 신화, each at a goal of its stat's own ladder.
+  ...TRANSCENDENT.map(([id, name, stat, goal]) => ({ id, name, requires: ACHIEVEMENTS.filter((a) => a.stat === stat && a.goal <= goal).map((a) => a.id) })),
 ];
 
 /** An achievement's rarity, 1 (일반) to 6 (신화): how far up its own stat's ladder it stands. */
