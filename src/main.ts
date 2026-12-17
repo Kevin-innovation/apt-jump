@@ -493,7 +493,7 @@ mapScreen.onRefresh = () => onlineUi.refreshMaps();
 onlineUi.myCards = () => mapScreen.cards;
 const adminUi = new AdminScreen(() => onlineUi.online);
 const connected = () => onlineUi.online ?? (() => { throw new Refusal('온라인 연결 뒤에 보여요.'); })();
-const shop = new ShopView(() => onlineUi.online, () => onlineUi.signedIn, (id) => view.setCostume(id));
+const shop = new ShopView(() => onlineUi.online, () => onlineUi.signedIn, (s) => { view.setCostume(s.costume); view.setEffect(s.effect ?? null); });
 const daily = new DailyView(() => onlineUi.online, () => onlineUi.signedIn, () => {});
 const notices = new NoticeView(() => onlineUi.online, () => onlineUi.signedIn);
 const achievements = new AchievementView(document.getElementById('achievement-view')!, {
@@ -515,7 +515,8 @@ function syncAchievements(): void {
   // The runner wears what this account wears, or the courier's own.
   shop.clear();
   view.setCostume(null);
-  if (a?.status === 'in') void onlineUi.online?.shop().then((s) => { if (s && achiever === who) view.setCostume(s.costume); }, () => {});
+  view.setEffect(null);
+  if (a?.status === 'in') void onlineUi.online?.shop().then((s) => { if (s && achiever === who) { view.setCostume(s.costume); view.setEffect(s.effect ?? null); } }, () => {});
   void daily.refreshChip();
   void notices.refreshChip();
   if (ui.screen === 'achievements') void achievements.open();

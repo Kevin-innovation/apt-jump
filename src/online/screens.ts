@@ -3,8 +3,6 @@ import { cleanNickname } from '../nickname';
 import { titleClasses, zoomable } from '../title-style';
 import { achievementById, achievementRank } from '../achievements';
 import { statIcon } from '../badges';
-import { costumeById } from '../shop';
-import { makeSprites } from '../sprites';
 import { cleanTitle, LIMITS, parseMap, shownTitle, type GameMap } from '../maps';
 import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
@@ -13,22 +11,11 @@ import { weekEnd, weekKey } from '../week';
 import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo } from './types';
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
+import { ProfileView, runnerPicture } from './profileview';
+import { decoClass } from './shopview';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const num = (n: number) => n.toLocaleString('ko-KR');
-/** A still of the runner in a costume, made once per costume and reused on every row. */
-const runners = new Map<string, string>();
-function runnerPicture(id: string | undefined): HTMLImageElement {
-  const c = costumeById(id);
-  let src = runners.get(c.id);
-  if (!src) { src = makeSprites(c.pal).run[1]!.toDataURL(); runners.set(c.id, src); }
-  const img = document.createElement('img');
-  img.className = 'rank-runner';
-  img.src = src;
-  img.alt = '';
-  img.title = c.name;
-  return img;
-}
 /** Maps on a page of the shared list, in two columns: headings don't count. */
 const MAPS_PER_PAGE = 10;
 /** The latest view reads this many newest maps before showing: the first page full and the next one ready. */
@@ -189,9 +176,11 @@ function markBadge(card: HTMLElement, badge: keyof typeof BADGES | null): void {
 }
 
 /** A row of a player board (weekly, user maps): place, runner and name, badge, worn title, then two numbers. */
-function boardRow(r: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; mine: boolean }, score: string, distance: string, tied: boolean): HTMLElement {
+function boardRow(r: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; deco?: string; mine: boolean }, score: string, distance: string, tied: boolean): HTMLElement {
   const row = document.createElement('div');
   row.className = r.mine ? 'rank me' : 'rank';
+  const deco = decoClass(r.deco);
+  if (deco) row.classList.add(deco);
   if (tied && r.rank === 1) row.classList.add('tied');
   // Gold, silver and bronze for the first three places.
   if (r.rank <= 3) row.dataset.top = String(r.rank);
@@ -206,8 +195,8 @@ function boardRow(r: { rank: number; nickname: string; title?: string | null; ba
     // The whole text on hover, where a column cuts it short.
     if (cls === 'rank-nick' || cls === 'rank-title') s.title = t;
     if (cls === 'rank-title' && t) { s.classList.add(...titleClasses(t)); zoomable(s, t, t); }
-    // The runner in the costume they wear, before their name.
-    if (cls === 'rank-nick') s.prepend(runnerPicture(r.costume));
+    // The runner in the costume they wear, before their name; the name opens their profile.
+    if (cls === 'rank-nick') { s.prepend(runnerPicture(r.costume)); nickLink(s, r.nickname); }
     // The badge, left of the title: the achievement's stat on its rarity's colour.
     const badge = cls === 'rank-badge' ? achievementById(r.badge) : null;
     if (badge) {
@@ -218,6 +207,16 @@ function boardRow(r: { rank: number; nickname: string; title?: string | null; ba
     row.append(s);
   }
   return row;
+}
+
+/** Makes a name open its player's profile (on a click or Enter; the board's box listens). Not for a gone account. */
+function nickLink(e: HTMLElement, nickname: string, label = `${nickname}님의 프로필 보기`): void {
+  if (!nickname || nickname === '(탈퇴)') return;
+  e.dataset.nick = nickname;
+  e.tabIndex = 0;
+  e.setAttribute('role', 'button');
+  e.setAttribute('aria-label', label);
+  e.classList.add('nick-link');
 }
 
 /** Account, weekly ranking and shared maps. Works, with a plain notice, when nothing is connected. */
@@ -253,7 +252,12 @@ export class OnlineScreens {
   /** The player's own map cards, from the shelf: each has a share button to bring to life. */
   myCards: () => HTMLElement[] = () => [];
 
+  /** A player's card, from their name on any board or a map's maker. */
+  private profile: ProfileView;
+
   constructor(private store: MapStore, private maps: MapActions) {
+    this.profile = new ProfileView(() => this.online, (id) => void this.playById(id), (id) => this.maps.times?.(id));
+    this.profile.watch($('rank-list'), $('mt-list'), $('shared-list'));
     ($('auth-form') as HTMLFormElement).addEventListener('submit', (e) => { e.preventDefault(); void this.enter(); });
     $('auth-switch').addEventListener('click', () => { this.setJoining(!this.joining); this.say(''); $('auth-id').focus(); });
     this.setJoining(false);
@@ -636,7 +640,7 @@ export class OnlineScreens {
           const s = document.createElement('span');
           s.className = cls;
           s.textContent = t;
-          if (cls === 'rank-nick') s.title = t;
+          if (cls === 'rank-nick') { s.title = t; nickLink(s, t); }
           row.append(s);
         }
         row.append(recordedAt(r.achievedAt));
@@ -823,6 +827,16 @@ export class OnlineScreens {
     }
   }
 
+  /** Plays a shared map from anywhere (a profile's list), checked like any other. */
+  private async playById(id: string): Promise<void> {
+    try {
+      const json = await this.online!.getMap(id);
+      const r = json ? parseMap(json) : null;
+      if (!r?.map || r.problems.length) { window.alert('이 맵을 열 수 없습니다.'); return; }
+      if (this.maps.playShared) this.maps.playShared(r.map, id); else this.maps.play(r.map, null);
+    } catch (e) { window.alert(errorText(e)); }
+  }
+
   /** Runs f with the map, checked again here: nothing from the network is trusted as it is. */
   private async open(id: string, f: (m: GameMap) => void): Promise<void> {
     try {
@@ -871,7 +885,10 @@ export class OnlineScreens {
     // Each name on a chip of its own: the maker's and, in gold, first place's.
     const people = card.querySelector('small')!;
     people.className = 'map-people';
-    people.replaceChildren(chip('maker', '제작', maker), chip(m.best === null ? 'crown none' : 'crown', '1등', record));
+    const makerChip = chip('maker', '제작', maker);
+    // The maker's name opens their profile, with all their maps.
+    nickLink(makerChip, m.author, `${m.author}님의 프로필과 맵 보기`);
+    people.replaceChildren(makerChip, chip(m.best === null ? 'crown none' : 'crown', '1등', record));
     const [tier, label] = difficulty(m.rateAttempts ?? 0, m.rateCompletions ?? 0);
     card.dataset.tier = tier;
     card.firstElementChild!.append(playStats(m, tier, label));

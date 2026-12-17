@@ -342,6 +342,8 @@ describe('shared maps', () => {
     // Only the content that was replaced stays, for the times made on it; likes and reports go with the map.
     expect(await t.run((ctx) => ctx.db.query('mapBodies').collect())).toHaveLength(1);
     expect(await t.run(async (ctx) => [...await ctx.db.query('mapLikes').collect(), ...await ctx.db.query('mapReports').collect(), ...await ctx.db.query('mapPlays').collect()])).toEqual([]);
+    // Its hearts leave the boards with it.
+    for (const by of ['hearts', 'heartsWeek'] as const) expect((await t.query(api.maps.leaders, { by })).top).toEqual([]);
   });
   it('must be valid, playable and small', async () => {
     const { a } = await setup();
@@ -375,7 +377,7 @@ describe('shared maps', () => {
 describe('shop', () => {
   it('pays a verified run its coins, sells only what is affordable and not owned, and wears only what is owned', async () => {
     const { t, a } = await setup();
-    expect(await a.as.query(api.shop.mine, {})).toEqual({ coins: 0, owned: ['courier'], costume: 'courier' });
+    expect(await a.as.query(api.shop.mine, {})).toEqual({ coins: 0, owned: ['courier', 'fx-none', 'nm-none'], costume: 'courier', effect: 'fx-none', deco: 'nm-none' });
     const r = await start(a), run = play(r.seed, 20);
     vi.setSystemTime(NOW + run.ms + 1000);
     expect(run.coins).toBeGreaterThan(0);
@@ -392,10 +394,22 @@ describe('shop', () => {
     await expect(a.as.mutation(api.shop.wear, { id: 'neon' })).rejects.toThrow('가지고 있지 않은');
     const neon = costumeById('neon').price;
     await t.run((ctx) => ctx.db.patch(a.id, { coins: neon + 1000 }));
-    expect(await a.as.mutation(api.shop.buy, { id: 'neon' })).toEqual({ coins: 1000, owned: ['courier', 'neon'], costume: 'neon' });
+    expect(await a.as.mutation(api.shop.buy, { id: 'neon' })).toEqual({ coins: 1000, owned: ['courier', 'fx-none', 'nm-none', 'neon'], costume: 'neon', effect: 'fx-none', deco: 'nm-none' });
     await expect(a.as.mutation(api.shop.buy, { id: 'neon' })).rejects.toThrow('이미');
     await expect(a.as.mutation(api.shop.buy, { id: 'nothing' })).rejects.toThrow('없는 상품');
     expect(await a.as.mutation(api.shop.wear, { id: 'courier' })).toMatchObject({ costume: 'courier', coins: 1000 });
+    // An effect and a name decoration are bought and worn the same way, each in its own place; the costume stays.
+    await t.run((ctx) => ctx.db.patch(a.id, { coins: 100_000 }));
+    expect(await a.as.mutation(api.shop.buy, { id: 'fx-steps' })).toMatchObject({ costume: 'courier', effect: 'fx-steps', coins: 92_000 });
+    expect(await a.as.mutation(api.shop.buy, { id: 'nm-gold' })).toMatchObject({ effect: 'fx-steps', deco: 'nm-gold', coins: 82_000 });
+    await expect(a.as.mutation(api.shop.wear, { id: 'nm-rainbow' })).rejects.toThrow('가지고 있지 않은');
+    expect(await a.as.mutation(api.shop.wear, { id: 'fx-none' })).toMatchObject({ effect: 'fx-none', deco: 'nm-gold' });
+    // The decoration shows on the board, and the profile has all of it.
+    expect((await t.query(api.ranking.board, { week: '2026-11-23' })).top[0]).toMatchObject({ deco: 'nm-gold' });
+    const card = await t.query(api.profiles.of, { nickname: (await t.run((ctx) => ctx.db.get(a.id)))!.nickname! });
+    expect(card).toMatchObject({ costume: 'courier', effect: 'fx-none', deco: 'nm-gold', badge: earned[0], mine: false, maps: [] });
+    expect(card!.week!.rank).toBe(1);
+    expect(await t.query(api.profiles.of, { nickname: '없는사람' })).toBeNull();
   });
   it('pays older accounts their welcome coins and the rewards of achievements already earned, once', async () => {
     const { t, a } = await setup();
@@ -454,6 +468,7 @@ describe('weekly rewards', () => {
       const mapId = await ctx.db.insert('maps', { ownerId: c.id, title: '씨 맵', segments: 1, bodyId, updatedAt: NOW, holderId: b.id });
       await ctx.db.insert('mapWeeks', { week, mapId, starts: 5 });
     });
+    await t.mutation(internal.maps.rebuildStats, {});
     const coins = async (p: typeof a) => (await p.as.query(api.shop.mine, {}))!.coins;
     const before = await Promise.all([a, b, c, d].map(coins));
     await t.mutation(internal.rewards.payLastWeek, { week });

@@ -76,3 +76,43 @@ export const COSTUMES: readonly Costume[] = [
 
 export const costumeById = (id: string | null | undefined): Costume =>
   COSTUMES.find((c) => c.id === id) ?? COSTUMES[0]!;
+
+/** 3.16.0: what follows the runner, apart from the costume. One is worn at a time; `none` is the default. */
+export type EffectKind = 'none' | 'steps' | 'dust' | 'ghost';
+export interface Effect { id: string; name: string; text: string; price: number; kind: EffectKind; colors: readonly string[] }
+export const DEFAULT_EFFECT = 'fx-none';
+export const EFFECTS: readonly Effect[] = [
+  { id: 'fx-none', name: '효과 없음', text: '흔적 없이 깔끔하게 달려요', price: 0, kind: 'none', colors: [] },
+  { id: 'fx-steps', name: '발자국', text: '옥상에 하얀 발자국이 찍혀요', price: 8000, kind: 'steps', colors: ['#fff6e0'] },
+  { id: 'fx-dust', name: '착지 먼지', text: '내려앉을 때마다 먼지가 피어올라요', price: 12000, kind: 'dust', colors: ['#d8c8b0', '#a8987e'] },
+  { id: 'fx-neon-steps', name: '네온 발자국', text: '청록빛으로 빛나는 발자국', price: 20000, kind: 'steps', colors: ['#7dfff0'] },
+  { id: 'fx-ghost', name: '보랏빛 잔상', text: '뒤로 잔상이 따라와요', price: 30000, kind: 'ghost', colors: ['#b98aff'] },
+  { id: 'fx-stardust', name: '별가루 착지', text: '착지할 때 금빛 별가루가 튀어요', price: 45000, kind: 'dust', colors: ['#ffd85a', '#fff6c8'] },
+  { id: 'fx-rainbow', name: '무지개 잔상', text: '일곱 빛깔 잔상이 따라와요', price: 90000, kind: 'ghost', colors: ['#ff5a6e', '#ff9a3c', '#ffd85a', '#7dffb0', '#7dfff0', '#7fb8ff', '#c9a6ff'] },
+];
+export const effectById = (id: string | null | undefined): Effect => EFFECTS.find((e) => e.id === id) ?? EFFECTS[0]!;
+
+/** 3.16.0: how the player's name looks on the boards and their profile: its colour, and a frame round their row. */
+export interface Deco { id: string; name: string; text: string; price: number }
+export const DEFAULT_DECO = 'nm-none';
+export const DECOS: readonly Deco[] = [
+  { id: 'nm-none', name: '기본 이름', text: '꾸밈 없는 이름', price: 0 },
+  { id: 'nm-gold', name: '금빛 이름', text: '이름이 금색으로 빛나요', price: 10000 },
+  { id: 'nm-mint', name: '민트 이름', text: '이름이 시원한 민트색이 돼요', price: 10000 },
+  { id: 'nm-sakura', name: '벚꽃 이름', text: '이름이 분홍 벚꽃색이 돼요', price: 10000 },
+  { id: 'nm-frame-gold', name: '금테 두르기', text: '금빛 이름에 순위 줄까지 금테', price: 50000 },
+  { id: 'nm-frame-neon', name: '네온 테', text: '청록 이름에 순위 줄이 네온으로 빛나요', price: 50000 },
+  { id: 'nm-rainbow', name: '무지개 이름', text: '이름이 일곱 빛깔로 물들고 줄에 무지개 테', price: 100000 },
+];
+export const decoById = (id: string | null | undefined): Deco => DECOS.find((d) => d.id === id) ?? DECOS[0]!;
+
+/** Anything the shop sells, with what it is: the server takes payment for these ids only. */
+export type ShopKind = 'costume' | 'effect' | 'deco';
+export function shopItem(id: string): { kind: ShopKind; name: string; price: number } | null {
+  const c = COSTUMES.find((x) => x.id === id);
+  if (c) return { kind: 'costume', name: c.name, price: c.price };
+  const e = EFFECTS.find((x) => x.id === id);
+  if (e) return { kind: 'effect', name: e.name, price: e.price };
+  const d = DECOS.find((x) => x.id === id);
+  return d ? { kind: 'deco', name: d.name, price: d.price } : null;
+}

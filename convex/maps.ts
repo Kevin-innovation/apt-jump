@@ -15,6 +15,7 @@ import { isValidation } from './maptimes';
 import { requirePlayer, touch } from './users';
 import { awardHearts } from './achievements';
 import { notify } from './notifications';
+import { addMaker, addSharedMaps, addWeekHearts, rankedMakers, rankedWeekHearts, setSharedMaps, sharedMaps, type Ranked } from './stats';
 
 export const MAPS_PER_PLAYER = 20;
 export const PAGE = 20;
@@ -177,10 +178,12 @@ export const shareSettle = internalMutation({
       mapId = target._id;
       // A new content has no times yet, so nobody holds its first place.
       await ctx.db.patch(mapId, { title, segments: map.segments.length, bodyId, updatedAt: now, ...(bodyId === target.bodyId ? {} : { contentUpdatedAt: now, holderId: null }) });
+      if (bodyId !== target.bodyId && target.holderId) await addMaker(ctx, target.holderId, { firsts: -1 });
     } else {
       const bodyId = await ctx.db.insert('mapBodies', { json });
       mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0, holderId: null, likes: 0 });
       await ctx.db.patch(userId, { mapDay: dayKey(now), mapsToday: (await sharedToday(ctx, userId, now)) + 1 });
+      await addSharedMaps(ctx, 1);
     }
     const timeMs = timeOf(steps);
     await ctx.db.patch(runId, { status: 'done', mapId, timeMs, json: undefined });
@@ -222,8 +225,18 @@ export const rename = mutation({
 
 /** Takes a shared map down: it, its content, this week's count, its likes and reports. Times on it stay stored. */
 export async function takeDown(ctx: MutationCtx, m: Doc<'maps'>): Promise<void> {
-  const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
+  const now = weekKey(Date.now());
+  const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', now).eq('mapId', m._id)).unique();
   if (week) await ctx.db.delete(week._id);
+  // Its first place and hearts leave the makers' boards with it.
+  const holder = await holderOf(ctx, m);
+  if (holder) await addMaker(ctx, holder, { firsts: -1 });
+  if (m.likes) await addMaker(ctx, m.ownerId, { hearts: -m.likes });
+  const from = weekStart(now);
+  let thisWeek = 0;
+  for (const l of await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(1000)) if (l._creationTime >= from) thisWeek++;
+  if (thisWeek) await addWeekHearts(ctx, now, m.ownerId, -thisWeek);
+  await addSharedMaps(ctx, -1);
   for (const table of ['mapLikes', 'mapReports', 'mapPlays'] as const)
     for (const r of await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(1000)) await ctx.db.delete(r._id);
   await ctx.db.delete(m.bodyId);
@@ -260,6 +273,11 @@ export const like = mutation({
     const likes = Math.max(0, (map.likes ?? 0) + (row ? -1 : 1));
     if (row) await ctx.db.delete(row._id); else await ctx.db.insert('mapLikes', { mapId: id, userId });
     await ctx.db.patch(id, { likes });
+    await addMaker(ctx, map.ownerId, { hearts: likes - (map.likes ?? 0) });
+    // A heart counts for the week it was given in: taking back an older one changes no week's board.
+    const week = weekKey(Date.now());
+    if (!row) await addWeekHearts(ctx, week, map.ownerId, 1);
+    else if (row._creationTime >= weekStart(week)) await addWeekHearts(ctx, week, map.ownerId, -1);
     if (!row) {
       const who = (await ctx.db.get(userId))?.nickname ?? '누군가';
       if (map.ownerId !== userId) await notify(ctx, map.ownerId, 'heart', (n) => (n === 1 ? `${who}님이 「${map.title}」에 하트를 눌렀어요` : `「${map.title}」에 하트 ${n}개가 새로 왔어요 (최근 ${who}님)`), `heart:${id}`);
@@ -349,8 +367,52 @@ async function holderOf(ctx: QueryCtx, map: Doc<'maps'>): Promise<Id<'users'> | 
 /** Works out a map's first place again and keeps it: after a new time, or a new content. */
 export async function refreshHolder(ctx: MutationCtx, mapId: Id<'maps'>): Promise<void> {
   const map = await ctx.db.get(mapId);
-  if (map) await ctx.db.patch(mapId, { holderId: (await fastest(ctx, map)).holder });
+  if (!map) return;
+  const was = await holderOf(ctx, map), now = (await fastest(ctx, map)).holder;
+  await ctx.db.patch(mapId, { holderId: now });
+  if (was === now) return;
+  if (was) await addMaker(ctx, was, { firsts: -1 });
+  if (now) await addMaker(ctx, now, { firsts: 1 });
+  // The one who lost first place hears who took it.
+  if (was && now) {
+    const who = (await ctx.db.get(now))?.nickname ?? '누군가';
+    await notify(ctx, was, 'first', () => `${who}님이 「${map.title}」에서 내 1등을 가져갔어요`);
+  }
 }
+
+/**
+ * Run by the operator with 3.16.0 (again does no harm): adds up the makers' boards from the maps as they are, the
+ * hearts given this week, and the number of shared maps.
+ */
+export const rebuildStats = internalMutation({
+  args: {},
+  returns: v.object({ makers: v.number(), maps: v.number(), weekHearts: v.number() }),
+  handler: async (ctx) => {
+    for (const r of await ctx.db.query('makerStats').collect()) await ctx.db.delete(r._id);
+    const week = weekKey(Date.now()), from = weekStart(week);
+    for (const r of await ctx.db.query('heartWeeks').withIndex('by_week_user', (q) => q.eq('week', week)).collect()) await ctx.db.delete(r._id);
+    const firsts = new Map<Id<'users'>, number>(), hearts = new Map<Id<'users'>, number>(), weekly = new Map<Id<'users'>, number>();
+    const owners = new Map<Id<'maps'>, Id<'users'>>();
+    let maps = 0;
+    for (const m of await ctx.db.query('maps').collect()) {
+      maps++;
+      owners.set(m._id, m.ownerId);
+      const holder = await holderOf(ctx, m);
+      if (holder) firsts.set(holder, (firsts.get(holder) ?? 0) + 1);
+      if (m.likes) hearts.set(m.ownerId, (hearts.get(m.ownerId) ?? 0) + m.likes);
+    }
+    let weekHeartsN = 0;
+    for (const l of await ctx.db.query('mapLikes').withIndex('by_creation_time', (q) => q.gte('_creationTime', from)).collect()) {
+      const owner = owners.get(l.mapId);
+      if (owner) { weekly.set(owner, (weekly.get(owner) ?? 0) + 1); weekHeartsN++; }
+    }
+    const users = new Set([...firsts.keys(), ...hearts.keys()]);
+    for (const userId of users) await ctx.db.insert('makerStats', { userId, firsts: firsts.get(userId) ?? 0, hearts: hearts.get(userId) ?? 0 });
+    for (const [userId, n] of weekly) await ctx.db.insert('heartWeeks', { week, userId, hearts: n });
+    await setSharedMaps(ctx, maps);
+    return { makers: users.size, maps, weekHearts: weekHeartsN };
+  },
+});
 /** Keeps the first place of every map that has none kept yet. Run once by the operator; again does nothing. */
 export const backfillHolders = internalMutation({
   args: {},
@@ -363,15 +425,8 @@ export const backfillHolders = internalMutation({
 });
 
 /** Players by how many maps they hold first place on, most first; equal counts share a rank. */
-export async function mapFirsts(ctx: QueryCtx): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
-  const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
-  const counts = new Map<Id<'users'>, number>();
-  for (const m of maps) {
-    const holder = await holderOf(ctx, m);
-    if (holder) counts.set(holder, (counts.get(holder) ?? 0) + 1);
-  }
-  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
-  return { maps: maps.length, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+export async function mapFirsts(ctx: QueryCtx): Promise<{ maps: number; ranked: Ranked[] }> {
+  return { maps: await sharedMaps(ctx), ranked: await rankedMakers(ctx, 'firsts') };
 }
 
 /** The week 인기 goes by: this one, or last week's while nobody has started a map yet this week (early Monday). */
@@ -449,7 +504,7 @@ export const leaders = query({
   args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'), v.literal('heartsWeek'))) },
   returns: v.object({
     maps: v.number(),
-    top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
+    top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), deco: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
     mine: v.union(v.null(), v.object({ rank: v.number(), firsts: v.number() })),
   }),
   handler: async (ctx, { by }) => {
@@ -458,7 +513,7 @@ export const leaders = query({
     const { maps, ranked } = by === 'hearts' ? await mapHearts(ctx) : by === 'heartsWeek' ? await weekHearts(ctx, weekKey(Date.now())) : await mapFirsts(ctx);
     const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
       const u = await ctx.db.get(r.userId);
-      return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
+      return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), ...(u?.deco ? { deco: u.deco } : {}), firsts: r.firsts, mine: r.userId === me };
     }));
     const own = ranked.find((r) => r.userId === me);
     return { maps, top, mine: own ? { rank: own.rank, firsts: own.firsts } : null };
@@ -466,27 +521,13 @@ export const leaders = query({
 });
 
 /** Makers by the hearts on all their shared maps, most first; equal counts share a rank. Makers without one aren't on it. */
-async function mapHearts(ctx: QueryCtx): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
-  const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
-  const counts = new Map<Id<'users'>, number>();
-  for (const m of maps) if (m.likes) counts.set(m.ownerId, (counts.get(m.ownerId) ?? 0) + m.likes);
-  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
-  return { maps: maps.length, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+async function mapHearts(ctx: QueryCtx): Promise<{ maps: number; ranked: Ranked[] }> {
+  return { maps: await sharedMaps(ctx), ranked: await rankedMakers(ctx, 'hearts') };
 }
 
 /** Makers by the hearts their maps got in one week (hearts still on), most first; equal counts share a rank. */
-export async function weekHearts(ctx: QueryCtx, week: string): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
-  const from = weekStart(week);
-  const likes = await ctx.db.query('mapLikes').withIndex('by_creation_time', (q) => q.gte('_creationTime', from).lt('_creationTime', from + 7 * 86_400_000)).take(5000);
-  const owners = new Map<Id<'maps'>, Id<'users'> | null>();
-  const counts = new Map<Id<'users'>, number>();
-  for (const l of likes) {
-    if (!owners.has(l.mapId)) owners.set(l.mapId, (await ctx.db.get(l.mapId))?.ownerId ?? null);
-    const owner = owners.get(l.mapId);
-    if (owner) counts.set(owner, (counts.get(owner) ?? 0) + 1);
-  }
-  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
-  return { maps: owners.size, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+export async function weekHearts(ctx: QueryCtx, week: string): Promise<{ maps: number; ranked: Ranked[] }> {
+  return { maps: await sharedMaps(ctx), ranked: await rankedWeekHearts(ctx, week) };
 }
 
 /**

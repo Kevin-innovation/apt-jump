@@ -1,5 +1,5 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from '../username';
-import { costumeById } from '../shop';
+import { shopItem } from '../shop';
 import { errorText, type AdminDay, type AdminMember, type AdminShop, type Online } from './types';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -285,7 +285,7 @@ export class AdminScreen {
       box.replaceChildren(...r.page.map((l) => {
         // Coins moved, or the costume taken back and what was refunded.
         const what = l.action === 'coins' && l.amount !== undefined ? ` ${l.amount > 0 ? '+' : ''}${num(l.amount)}`
-          : l.action === 'revokeCostume' ? ` ${costumeById(l.note).name}${l.amount ? ` (환불 ${num(l.amount)})` : ''}`
+          : l.action === 'revokeCostume' ? ` ${(shopItem(l.note ?? '')?.name ?? l.note)}${l.amount ? ` (환불 ${num(l.amount)})` : ''}`
           : l.action === 'removeMap' ? ` 「${l.note ?? ''}」` : '';
         const li = el('li', '');
         li.append(el('span', '', `${ACTIONS[l.action] ?? l.action}${what} · ${l.target}`), el('small', '', `${ago(l.at)}${l.sessions ? ` · 세션 ${l.sessions}개 종료` : ''}`));
@@ -327,9 +327,9 @@ export class AdminScreen {
   private wallet(shop: AdminShop): void {
     $('admin-coin-now').textContent = `지금 ${num(shop.coins)}코인 · 지금까지 받은 ${num(shop.coinsEarned)}코인`;
     const box = $('admin-costumes');
-    if (!shop.owned.length) { box.replaceChildren(el('p', 'help', '산 코스튬이 없어요.')); return; }
+    if (!shop.owned.length) { box.replaceChildren(el('p', 'help', '산 상품이 없어요.')); return; }
     box.replaceChildren(...shop.owned.map((id) => {
-      const c = costumeById(id), row = el('div', 'admin-costume');
+      const c = shopItem(id) ?? { name: id, price: 0 }, row = el('div', 'admin-costume');
       const take = (refund: boolean) => {
         const b = el('button', 'small', refund ? `회수 + ${num(c.price)} 환불` : '회수만') as HTMLButtonElement;
         b.type = 'button';
@@ -363,7 +363,7 @@ export class AdminScreen {
     if (!m || !online) return;
     try {
       const shop = await online.admin.revokeCostume(m.id, id, refund);
-      await this.after(`${costumeById(id).name}을(를) 회수했어요. 지금 ${num(shop.coins)}코인이에요.`, m.id);
+      await this.after(`${shopItem(id)?.name ?? id}을(를) 회수했어요. 지금 ${num(shop.coins)}코인이에요.`, m.id);
     } catch (e) { this.say(errorText(e)); }
   }
 

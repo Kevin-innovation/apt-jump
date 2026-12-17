@@ -99,3 +99,15 @@ export function makeSprites(costume: Partial<Record<string, string>> = {}): Spri
     gold: coin.map((r) => sprite(r, { ...PAL, y: '#ff7ad9', Y: '#c23fb0' })),
   };
 }
+
+/** A picture in one colour, its shape kept: for a costume effect's afterimages, made once and drawn many times. */
+export function tint(src: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}

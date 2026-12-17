@@ -1,5 +1,5 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { COSTUMES, DEFAULT_COSTUME } from '../src/shop';
+import { DEFAULT_COSTUME, DEFAULT_DECO, DEFAULT_EFFECT, shopItem } from '../src/shop';
 import { paginationOptsValidator } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
 import { nicknameKey } from '../src/nickname';
@@ -251,11 +251,14 @@ export const revokeCostume = mutation({
     const adminId = await requireAdmin(ctx);
     const u = await target(ctx, id);
     const owned = u.owned ?? [];
-    if (!owned.includes(costume)) throw new ConvexError('가지고 있지 않은 코스튬입니다.');
-    const back = refund ? COSTUMES.find((c) => c.id === costume)?.price ?? 0 : 0;
+    if (!owned.includes(costume)) throw new ConvexError('가지고 있지 않은 상품입니다.');
+    const back = refund ? shopItem(costume)?.price ?? 0 : 0;
+    // Whatever is taken back is taken off too (costumes, effects and name decorations alike).
     await ctx.db.patch(id, {
       owned: owned.filter((c) => c !== costume),
       costume: u.costume === costume ? DEFAULT_COSTUME : u.costume,
+      effect: u.effect === costume ? DEFAULT_EFFECT : u.effect,
+      deco: u.deco === costume ? DEFAULT_DECO : u.deco,
       coins: (u.coins ?? 0) + back,
     });
     await log(ctx, adminId, u, 'revokeCostume', 0, { amount: back, note: costume });
@@ -349,7 +352,10 @@ export const removeMap = mutation({
     const m = await ctx.db.get(id);
     if (!m) throw new ConvexError('이미 내려간 맵입니다.');
     const owner = await ctx.db.get(m.ownerId);
+    // Whoever reported it hears that it was dealt with (the reports go with the map).
+    const reporters = (await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', id)).take(1000)).map((r) => r.userId);
     await takeDown(ctx, m);
+    for (const userId of reporters) await notify(ctx, userId, 'report', () => `신고한 맵 「${m.title}」이(가) 확인 후 내려갔어요. 고마워요!`);
     if (owner) await log(ctx, adminId, owner, 'removeMap', 0, { note: m.title });
     if (owner) await notify(ctx, owner._id, 'removed', () => `내 맵 「${m.title}」이(가) 신고로 내려갔어요`);
     return null;

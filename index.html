@@ -377,11 +377,16 @@
 
   <section class="screen paged" id="shop" hidden>
     <header class="screen-top"><h2>상점</h2><nav><span id="shop-wallet" class="wallet"><i class="coin"></i><b id="shop-coins">-</b></span><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
+    <div id="shop-tabs" class="shop-tabs" role="tablist" aria-label="상점 종류"></div>
     <p id="shop-msg" class="keys" role="status"></p>
     <div id="shop-list" class="page-list"></div>
     <nav id="shop-pager"></nav>
   </section>
 
+  <dialog id="profile" class="notice-pop profile-pop" aria-labelledby="profile-name">
+    <header><div id="profile-head" class="profile-head"></div><button type="button" id="profile-close" aria-label="닫기">✕</button></header>
+    <div id="profile-body" class="profile-body"></div>
+  </dialog>
   <dialog id="notices" class="notice-pop" aria-labelledby="notice-head">
     <header><h2 id="notice-head">알림</h2><button type="button" id="notice-close" aria-label="닫기">✕</button></header>
     <ol id="notice-list" class="notice-list" aria-label="받은 알림"></ol>

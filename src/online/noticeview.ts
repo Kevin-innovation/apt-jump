@@ -1,7 +1,7 @@
 import { errorText, type Notice, type Online } from './types';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
-const ICONS: Record<string, string> = { heart: '♥', achievement: '★', title: '♛', week: '🏆', removed: '!' };
+const ICONS: Record<string, string> = { heart: '♥', achievement: '★', title: '♛', week: '🏆', removed: '!', first: '⚑', report: '✓' };
 
 /** How long ago, in words: 방금, 5분 전, 3시간 전, 2일 전, then the date. */
 function ago(at: number, now: number): string {
