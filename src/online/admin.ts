@@ -61,7 +61,7 @@ function dayChart(days: readonly AdminDay[], value: (d: AdminDay) => number, uni
   });
   return svg;
 }
-const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수', removeMap: '맵 내리기' };
+const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수', removeMap: '맵 내리기', feature: '맵 추천', pick: '도전 맵 지정' };
 const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 
 /**
@@ -187,7 +187,7 @@ export class AdminScreen {
       this.say(errorText(e));
       return;
     }
-    await Promise.all([this.members(), this.logs(), this.reports()]);
+    await Promise.all([this.members(), this.logs(), this.reports(), this.features()]);
   }
 
   /** Maps players reported, each with a button that takes it down (pressed twice). */
@@ -213,6 +213,36 @@ export class AdminScreen {
         return li;
       }));
       if (!list.length) box.append(el('li', 'admin-muted', '신고된 맵이 없어요.'));
+    } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
+  }
+
+  /** The most played maps and the featured ones: make one 추천 or 명예 (or neither), or today's or this week's pick. */
+  private async features(): Promise<void> {
+    const online = this.online(), box = $('admin-feature');
+    if (!online) return;
+    const ticket = this.ticket;
+    try {
+      const list = await online.admin.featureCandidates();
+      if (ticket !== this.ticket) return;
+      box.replaceChildren(...list.map((m) => {
+        const li = el('li', '');
+        const act = (label: string, run: () => Promise<void>, on = false) => {
+          const b = el('button', 'small', label) as HTMLButtonElement;
+          b.type = 'button';
+          if (on) b.setAttribute('aria-pressed', 'true');
+          b.addEventListener('click', () => {
+            b.disabled = true;
+            run().then(() => { this.say(`「${m.title}」: ${label} 완료`); return Promise.all([this.features(), this.logs()]); }, (e) => { b.disabled = false; this.say(errorText(e)); });
+          });
+          return b;
+        };
+        const level = ['', ' · 추천', ' · 명예'][m.featured] ?? '';
+        li.append(el('span', '', `${m.title} · ${m.author}${level}`), el('small', '', `플레이 ${num(m.starts)} · 완주 ${num(m.clears)} · ♥ ${num(m.likes)}`),
+          act('추천', () => online.admin.feature(m.id, 1), m.featured === 1), act('명예', () => online.admin.feature(m.id, 2), m.featured === 2),
+          act('해제', () => online.admin.feature(m.id, 0)), act('오늘의 맵', () => online.admin.pick(m.id, 'day')), act('주간 도전', () => online.admin.pick(m.id, 'week')));
+        return li;
+      }));
+      if (!list.length) box.append(el('li', 'admin-muted', '공유된 맵이 없어요.'));
     } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
   }
 
@@ -286,7 +316,7 @@ export class AdminScreen {
         // Coins moved, or the costume taken back and what was refunded.
         const what = l.action === 'coins' && l.amount !== undefined ? ` ${l.amount > 0 ? '+' : ''}${num(l.amount)}`
           : l.action === 'revokeCostume' ? ` ${(shopItem(l.note ?? '')?.name ?? l.note)}${l.amount ? ` (환불 ${num(l.amount)})` : ''}`
-          : l.action === 'removeMap' ? ` 「${l.note ?? ''}」` : '';
+          : l.action === 'removeMap' ? ` 「${l.note ?? ''}」` : l.action === 'feature' ? ` ${['해제', '추천', '명예'][l.amount ?? 0] ?? ''} 「${l.note ?? ''}」` : l.action === 'pick' ? ` ${l.note ?? ''}` : '';
         const li = el('li', '');
         li.append(el('span', '', `${ACTIONS[l.action] ?? l.action}${what} · ${l.target}`), el('small', '', `${ago(l.at)}${l.sessions ? ` · 세션 ${l.sessions}개 종료` : ''}`));
         li.title = when(l.at);

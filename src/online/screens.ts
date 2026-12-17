@@ -8,7 +8,7 @@ import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
 import { weekEnd, weekKey } from '../week';
-import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo, type MapMine } from './types';
+import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo, type MapMine, type MapPicks } from './types';
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 import { ProfileView, runnerPicture } from './profileview';
@@ -24,7 +24,10 @@ const CARD_BATCH = 20;
 const emptyLatest = () => ({
   loaded: [] as SharedMapInfo[], featured: [] as SharedMapInfo[], best: new Set<string>(), hot: new Set<string>(),
   cursor: null as string | null, done: false,
+  /** The admin's 추천·명예 maps, and today's map and this week's challenge. */
+  chosen: new Set<string>(), picks: null as MapPicks | null,
 });
+const PICK_TAGS = { day: '오늘의 맵', week: '주간 도전' } as const;
 /** A section's name in the latest view. */
 function heading(text: string): HTMLElement {
   const h = document.createElement('h3');
@@ -320,6 +323,13 @@ export class OnlineScreens {
   async refreshNewMaps(): Promise<void> {
     const online = this.online, ticket = ++this.newTicket;
     if (!online) return;
+    // Today's challenge on the title: how many of the two picks the player has cleared.
+    void online.mapPicks().then((p) => {
+      const chip = $('pick-chip'), all = [p.day, p.week].filter((x) => x !== null);
+      chip.hidden = !all.length;
+      chip.textContent = `오늘의 도전 ${all.filter((x) => x.cleared).length}/${all.length}`;
+      chip.title = all.map((x) => `${shownTitle(x.title, x.author)} (${x.cleared ? '완주' : `코인 +${num(x.coins)}`})`).join(' · ');
+    }, () => {});
     try {
       const at = await online.newestMap();
       if (ticket === this.newTicket) this.showNewMaps(at === null ? 0 : at + NEW_FOR - online.now());
@@ -723,14 +733,15 @@ export class OnlineScreens {
 
   /** The feed: every map read that holds no badge, in the order read. */
   private feed(): SharedMapInfo[] {
-    const s = this.latest;
-    return s.loaded.filter((m) => !s.best.has(m.id) && !s.hot.has(m.id));
+    const s = this.latest, picked = new Set([s.picks?.day?.mapId, s.picks?.week?.mapId]);
+    return s.loaded.filter((m) => !s.best.has(m.id) && !s.hot.has(m.id) && !s.chosen.has(m.id) && !picked.has(m.id));
   }
 
   /** Reads pages until the feed has `want` maps (or there are no more), then the badge holders' cards. */
   private async fill(ticket: number, want: number): Promise<void> {
     const s = this.latest, online = this.online!;
     let read = false;
+    if (!s.picks) s.picks = await online.mapPicks().catch(() => null);
     while (!s.done && (!read || this.feed().length < want)) {
       const r = await online.listMaps('new', s.cursor);
       if (ticket !== this.mapTicket) return;
@@ -740,11 +751,12 @@ export class OnlineScreens {
       // Counts move: the latest answer says who holds the badges now. One who lost it is back in the feed by itself.
       s.best = new Set(r.bestIds ?? []);
       s.hot = new Set(r.hotIds ?? []);
+      s.chosen = new Set(r.featuredIds ?? []);
       s.cursor = r.continueCursor;
       s.done = r.isDone;
       this.sharedPages.total = r.total ?? null;
     }
-    const ids = [...s.best, ...s.hot], cards: SharedMapInfo[] = [];
+    const ids = [...new Set([s.picks?.day?.mapId, s.picks?.week?.mapId, ...s.chosen, ...s.best, ...s.hot].filter((x): x is string => !!x))], cards: SharedMapInfo[] = [];
     for (let i = 0; i < ids.length; i += CARD_BATCH) {
       cards.push(...await online.mapCards(ids.slice(i, i + CARD_BATCH)));
       if (ticket !== this.mapTicket) return;
@@ -760,9 +772,25 @@ export class OnlineScreens {
       markBadge(el, s.best.has(m.id) ? 'best' : s.hot.has(m.id) ? 'hot' : null);
       return el;
     };
-    const top = [...s.featured].sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0)).map(card);
+    const byId = new Map(s.featured.map((m) => [m.id, m]));
+    // Today's challenge first: the map of the day and the week's, each tagged, then the admin's picks.
+    const picks = (['day', 'week'] as const).flatMap((k) => {
+      const p = s.picks?.[k], m = p && byId.get(p.mapId);
+      if (!m) return [];
+      const el = card(m), tag = document.createElement('span');
+      tag.className = 'pick-tag';
+      tag.textContent = p.cleared ? `${PICK_TAGS[k]} ✓` : PICK_TAGS[k];
+      tag.title = p.cleared ? '완주 보상을 받았어요' : `완주하면 코인 +${num(p.coins)}`;
+      cardTags(el).prepend(tag);
+      return [el];
+    });
+    const shown = new Set([s.picks?.day?.mapId, s.picks?.week?.mapId]);
+    const chosen = [...s.chosen].filter((id) => !shown.has(id)).map((id) => byId.get(id)).filter((m): m is SharedMapInfo => !!m);
+    for (const m of chosen) shown.add(m.id);
+    const top = s.featured.filter((m) => !shown.has(m.id) && (s.best.has(m.id) || s.hot.has(m.id))).sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0)).map(card);
     const feed = this.feed().map(card);
-    const items = [...(top.length ? [heading('인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
+    const items = [...(picks.length ? [heading('오늘의 도전'), ...picks] : []), ...(chosen.length ? [heading('추천 맵'), ...chosen.map(card)] : []),
+      ...(top.length ? [heading('인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
     this.sharedItems = items;
     this.sharedPages.more = s.done ? null : async () => {
       try {
@@ -932,6 +960,14 @@ export class OnlineScreens {
     const [tier, label] = difficulty(m.rateAttempts ?? 0, m.rateCompletions ?? 0);
     card.dataset.tier = tier;
     card.firstElementChild!.append(playStats(m, tier, label));
+    // 추천 (gold) and 명예 (purple), chosen by the admin.
+    if (m.featured) {
+      card.classList.add(m.featured >= 2 ? 'is-epic' : 'is-featured');
+      const tag = document.createElement('span');
+      tag.className = m.featured >= 2 ? 'epic-tag' : 'feat-tag';
+      tag.textContent = m.featured >= 2 ? '명예' : '추천';
+      cardTags(card).prepend(tag);
+    }
     // For a day: UPDATE after its content changed (so its times began again with the maker's), else NEW after it was
     // first shared.
     const now = this.online?.now() ?? Date.now();

@@ -52,6 +52,7 @@
     <div class="title-chips">
       <button type="button" class="version-chip" data-act="notes" aria-label="패치노트 보기"><b id="version-label"></b><span id="version-news"></span><em>패치노트 ▸</em></button>
       <button type="button" class="daily-chip" id="daily-chip" data-act="daily" hidden></button>
+      <button type="button" class="daily-chip pick-chip" id="pick-chip" data-act="maps" hidden></button>
       <button type="button" class="notice-chip" id="notice-chip" data-act="notices" aria-label="알림" hidden><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v3H2zM1 5h7v1H1zM0 6h9v1H0zM3 7h3v1H3zM4 8h1v1H4z" fill="currentColor"/></svg><span>알림</span><b id="notice-count" hidden></b></button>
       <div id="week-reward" class="week-reward" role="status" hidden><b>지난주 보상 도착!</b><span id="week-reward-text"></span><button type="button" id="week-reward-ok" class="primary">받았어요</button></div>
     </div>
@@ -295,6 +296,7 @@
         <div><h3>최근 플레이</h3><ol id="admin-recent" class="admin-feedlist"></ol></div>
         <div><h3>관리 기록</h3><ol id="admin-logs" class="admin-feedlist"></ol></div>
         <div><h3>신고된 맵</h3><ol id="admin-reports" class="admin-feedlist"></ol></div>
+        <div><h3>맵 추천 · 오늘의 도전</h3><ol id="admin-feature" class="admin-feedlist"></ol></div>
       </section>
     </div>
     <aside id="admin-detail" class="admin-detail" hidden aria-labelledby="admin-detail-name">

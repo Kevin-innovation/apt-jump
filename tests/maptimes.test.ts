@@ -10,6 +10,7 @@ import { buildCourse, PRACTICE, type GameMap } from '../src/maps';
 import { Recorder, SIM_VERSION } from '../src/replay';
 import { share } from './share';
 import { refreshHolder } from '../convex/maps';
+import { internal } from '../convex/_generated/api';
 
 // Real sign-in is in auth.test.ts: here the caller's identity names the user row.
 vi.mock('@convex-dev/auth/server', async (original) => ({
@@ -75,6 +76,22 @@ describe('map progress, hidden coins and stars', () => {
     expect(await b.as.mutation(api.maps.rate, { mapId, stars: 9 })).toEqual({ stars: 9, votes: 1 });
     const card = (await b.as.query(api.maps.list, { order: 'new', paginationOpts: { numItems: 10, cursor: null } })).page[0]!;
     expect(card).toMatchObject({ secrets: 1, votes: 1, my: { attempts: 3, best: 100, coins: 1, vote: 9 } });
+  });
+});
+
+describe('map picks', () => {
+  it('chooses today\'s map and the week\'s challenge, and pays a clear of each once', async () => {
+    const { t, b, mapId } = await setup();
+    await t.mutation(internal.picks.pickNow, {});
+    expect(await b.as.query(api.picks.current, {})).toMatchObject({ day: { mapId, cleared: false, coins: 300 }, week: { mapId, coins: 1500 } });
+    const clear = async () => {
+      const { runId } = await b.as.mutation(api.maptimes.start, { mapId, version: SIM_VERSION });
+      later(run.ms + 1000);
+      return b.as.action(api.maptimes.finish, { runId, replay: run.text });
+    };
+    expect(await clear()).toMatchObject({ picks: ['day', 'week'], paid: 1800 });
+    expect(await clear()).toMatchObject({ picks: [], paid: 0 });
+    expect((await b.as.query(api.picks.current, {})).day).toMatchObject({ cleared: true });
   });
 });
 

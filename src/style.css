@@ -521,6 +521,11 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .card-tags > .best-tag, .card-tags > .hot-tag, .card-tags > .update-tag { pointer-events: auto; }
 .best-tag, .hot-tag, .update-tag { padding: 0 6px; font-size: 11px; line-height: 16px; color: #1a1230; background: #7dfff0; box-shadow: 2px 2px #140c2e; letter-spacing: .05em; }
 .update-tag { background: #9be36b; }
+.feat-tag, .epic-tag, .pick-tag { padding: 0 6px; font-size: 11px; line-height: 16px; color: #1a1230; box-shadow: 2px 2px #140c2e; letter-spacing: .05em; background: #ffd85a; }
+.epic-tag { color: #fff6e0; background: #b05cff; }
+.pick-tag { background: #ff7ad9; }
+#maps #shared-list .card.is-featured { box-shadow: 0 0 0 2px #ffd85a, 0 0 14px #ffd85a55; }
+#maps #shared-list .card.is-epic { box-shadow: 0 0 0 2px #b05cff, 0 0 16px #b05cff77; }
 .hot-tag { background: #ff9b3d; }
 @media (prefers-reduced-motion: no-preference) { .new-tag { animation: new-blink 1.4s steps(2, jump-none) infinite; } }
 @keyframes new-blink { 50% { background: #ff9be6; } }
@@ -604,6 +609,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .title-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .daily-chip { position: relative; display: inline-flex; align-items: center; padding: .4em 1em; font-size: .85em; color: #9be36b; background: #2c2052e6; border: 2px solid #9be36b; box-shadow: 0 0 0 2px #140c2e; }
 .daily-chip.alert::after { content: ''; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; background: #ff5566; box-shadow: 0 0 0 2px #140c2e; }
+.pick-chip { color: #ff9be6; border-color: #ff7ad9; }
 .daily-chip:hover, .daily-chip:focus-visible { outline: 3px solid #7dfff0; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .daily-chip.alert::after { animation: new-blink 1s steps(2, jump-none) infinite; } }
 /* Today's missions: the week's attendance strip, then three mission cards. */
@@ -751,6 +757,10 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #admin .admin-feedlist li > span:first-child, #admin .admin-feedlist .linkish { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #admin .admin-feedlist small { color: var(--ad-mute); font-size: 11px; white-space: nowrap; }
 #admin .admin-feedlist li:has(> span:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
+#admin #admin-feature li { display: flex; flex-wrap: wrap; gap: 4px; }
+#admin #admin-feature li > span:first-child { flex: 1 1 100%; }
+#admin #admin-feature li > small { flex: 1 1 auto; }
+#admin #admin-feature button[aria-pressed='true'] { background: #ffd85a; color: #1a1230; }
 #admin .linkish { min-height: 0; padding: 0; background: none; border: 0; color: var(--ad-ink); font-weight: 600; text-align: left; cursor: pointer; }
 #admin .linkish:hover { color: var(--ad-accent); text-decoration: underline; }
 #admin .st-done .tag { background: #1f4a35; color: #9ff0bb; }

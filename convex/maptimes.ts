@@ -9,6 +9,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { weekKey } from '../src/week';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { mapStars, notePlay, playRow, refreshHolder } from './maps';
+import { payPicks } from './picks';
 import { requirePlayer, touch } from './users';
 
 // Best completion times of published maps. They belong to one version of a map's content (its bodyId), for all time.
@@ -142,9 +143,9 @@ export const claim = internalMutation({
 
 export const settle = internalMutation({
   args: { runId: v.id('mapRuns'), steps: v.union(v.null(), v.number()), secrets: v.optional(v.number()) },
-  returns: v.object({ best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number() }),
+  returns: v.object({ best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number(), picks: v.array(v.string()) }),
   handler: async (ctx, { runId, steps, secrets }) => {
-    const none = { best: false, stars: 0, found: 0, paid: 0 };
+    const none = { best: false, stars: 0, found: 0, paid: 0, picks: [] as string[] };
     const run = await ctx.db.get(runId);
     if (!run || run.status !== 'claimed') return none;
     await ctx.db.patch(runId, { status: steps === null ? 'rejected' : 'done' });
@@ -153,7 +154,7 @@ export const settle = internalMutation({
     const map = await ctx.db.get(run.mapId);
     // The card's rate only takes a clear whose start it counted.
     if (map) await ctx.db.patch(map._id, { plays: (map.plays ?? 0) + 1, ...(run.rated ? { rateCompletions: (map.rateCompletions ?? 0) + 1 } : {}) });
-    const paid = map ? await clearRewards(ctx, map, run.userId, secrets ?? 0) : { stars: 0, found: 0, paid: 0 };
+    const paid = map ? await clearRewards(ctx, map, run.userId, secrets ?? 0) : { stars: 0, found: 0, paid: 0, picks: [] as string[] };
     const row = { timeMs: timeOf(steps), achievedAt: Date.now() };
     // An old verification row neither blocks the maker's real time nor is overwritten by it.
     const old = await ownRow(ctx, run.bodyId, run.userId, map?.ownerId);
@@ -169,28 +170,29 @@ export const settle = internalMutation({
  * What a verified clear gives the player: the map's stars on the first clear, and for each hidden coin taken that they
  * didn't hold, a coin to their count and shop coins. A maker's own map gives neither.
  */
-async function clearRewards(ctx: MutationCtx, map: Doc<'maps'>, userId: Id<'users'>, taken: number): Promise<{ stars: number; found: number; paid: number }> {
+async function clearRewards(ctx: MutationCtx, map: Doc<'maps'>, userId: Id<'users'>, taken: number): Promise<{ stars: number; found: number; paid: number; picks: string[] }> {
   const row = await playRow(ctx, map._id, userId), user = await ctx.db.get(userId);
-  if (!row || !user) return { stars: 0, found: 0, paid: 0 };
+  if (!row || !user) return { stars: 0, found: 0, paid: 0, picks: [] };
   const own = map.ownerId === userId, first = (row.best ?? 0) < 100;
   const held = row.coins ?? 0, now = held | (taken & ((1 << (map.secrets ?? 0)) - 1)), found = bits(now) - bits(held);
-  const stars = first && !own ? mapStars(map) : 0, paid = own ? 0 : found * SECRET_COINS;
+  const picked = await payPicks(ctx, map, userId);
+  const stars = first && !own ? mapStars(map) : 0, paid = (own ? 0 : found * SECRET_COINS) + picked.coins;
   await ctx.db.patch(row._id, { best: 100, coins: now, ...(first ? { stars } : {}) });
-  if (stars || found) {
+  if (stars || found || paid) {
     await ctx.db.patch(userId, {
       stars: (user.stars ?? 0) + stars, secretCoins: (user.secretCoins ?? 0) + (own ? 0 : found),
       coins: (user.coins ?? 0) + paid, coinsEarned: (user.coinsEarned ?? 0) + paid,
     });
   }
-  return { stars, found: own ? 0 : found, paid };
+  return { stars, found: own ? 0 : found, paid, picks: picked.kinds };
 }
 const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 
 /** Hands in a run. The time comes from replaying it here, never from the page. */
 export const finish = action({
   args: { runId: v.id('mapRuns'), replay: v.string() },
-  returns: v.object({ timeMs: v.number(), best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number() }),
-  handler: async (ctx, { runId, replay }): Promise<{ timeMs: number; best: boolean; stars: number; found: number; paid: number }> => {
+  returns: v.object({ timeMs: v.number(), best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number(), picks: v.array(v.string()) }),
+  handler: async (ctx, { runId, replay }): Promise<{ timeMs: number; best: boolean; stars: number; found: number; paid: number; picks: string[] }> => {
     if (replay.length > MAX_REPLAY) throw new ConvexError('기록이 너무 깁니다.');
     const run: { json: string | null; elapsed: number } = await ctx.runMutation(internal.maptimes.claim, { runId });
     const map = run.json === null ? null : parseMap(run.json).map;
@@ -200,7 +202,7 @@ export const finish = action({
       await ctx.runMutation(internal.maptimes.settle, { runId, steps: null });
       throw new ConvexError(run.elapsed < 0 ? '너무 오래된 기록입니다.' : !map ? '내려간 맵의 기록입니다.' : '확인되지 않는 기록이라 등록하지 않았습니다.');
     }
-    const saved: { best: boolean; stars: number; found: number; paid: number } = await ctx.runMutation(internal.maptimes.settle, { runId, steps: verdict.steps, secrets: verdict.secrets });
+    const saved: { best: boolean; stars: number; found: number; paid: number; picks: string[] } = await ctx.runMutation(internal.maptimes.settle, { runId, steps: verdict.steps, secrets: verdict.secrets });
     return { timeMs: timeOf(verdict.steps), ...saved };
   },
 });

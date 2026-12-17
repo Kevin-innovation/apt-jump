@@ -15,6 +15,7 @@ import type * as daily from "../daily.js";
 import type * as maps from "../maps.js";
 import type * as maptimes from "../maptimes.js";
 import type * as notifications from "../notifications.js";
+import type * as picks from "../picks.js";
 import type * as crons from "../crons.js";
 import type * as profiles from "../profiles.js";
 import type * as ranking from "../ranking.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   maps: typeof maps;
   maptimes: typeof maptimes;
   notifications: typeof notifications;
+  picks: typeof picks;
   crons: typeof crons;
   profiles: typeof profiles;
   ranking: typeof ranking;

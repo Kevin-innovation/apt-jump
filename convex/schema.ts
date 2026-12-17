@@ -62,8 +62,13 @@ export default defineSchema({
     likes: v.optional(v.number()), reports: v.optional(v.number()),
     // 3.18.0: hidden coins it holds (absent: none), and its star votes from players who finished it (sum and count).
     secrets: v.optional(v.number()), starSum: v.optional(v.number()), starVotes: v.optional(v.number()),
-  }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
+    // 3.19.0: chosen by the admin, 1 추천 or 2 명예 (absent or 0: neither), and when.
+    featured: v.optional(v.number()), featuredAt: v.optional(v.number()),
+  }).index('by_owner', ['ownerId']).index('by_featured', ['featuredAt']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
+  // 3.19.0: the map of the day ('day:2026-12-17') and the week's challenge ('week:2026-W51'), and who has cleared each.
+  mapPicks: defineTable({ key: v.string(), mapId: v.id('maps') }).index('by_key', ['key']),
+  pickClears: defineTable({ key: v.string(), userId: v.id('users') }).index('by_key_user', ['key', 'userId']),
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
   // What happened for a player while they were away: hearts on their maps, goals and titles given by the server,
   // a week's rewards, a map taken down. `key` gathers repeats (hearts on one map) into one unread line.
@@ -118,7 +123,7 @@ export default defineSchema({
   // What the admin did. Never a password, hash, token or session id.
   adminLog: defineTable({
     adminId: v.id('users'), targetId: v.id('users'), targetName: v.string(),
-    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume'), v.literal('removeMap')),
+    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume'), v.literal('removeMap'), v.literal('feature'), v.literal('pick')),
     sessions: v.number(),
     // For coins: how many were given (+) or taken (-); for a costume taken back: which, and the coins refunded.
     amount: v.optional(v.number()), note: v.optional(v.string()),

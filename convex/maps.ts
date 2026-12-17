@@ -25,6 +25,8 @@ const TOTAL_CAP = 2_000;
 export const MAPS_PER_DAY = 3;
 /** The most maps in the latest view's 인기 맵: this week's most started. */
 const POPULAR = 4;
+/** The most maps in the latest view's 추천 맵. */
+const FEATURED = 4;
 /** The most maps read for the user-map ranking. */
 const LEADER_MAPS = 1000;
 const LEADERS = 50;
@@ -494,7 +496,7 @@ async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
     weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked, played,
-    secrets: m.secrets ?? 0, stars: mapStars(m), votes: m.starVotes ?? 0,
+    secrets: m.secrets ?? 0, stars: mapStars(m), votes: m.starVotes ?? 0, featured: m.featured ?? 0,
     ...(row ? { my: { attempts: row.attempts ?? 0, best: row.best ?? 0, coins: row.coins ?? 0, vote: row.vote ?? 0 } } : {}),
     ...record,
   };
@@ -535,7 +537,9 @@ export const list = query({
     const total = args.order !== 'popular' ? await sharedMaps(ctx)
       : (await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week ?? '')).take(TOTAL_CAP)).length;
     // Judged over all maps, not this page: a page is only the latest changed.
-    return { page, isDone: r.isDone, continueCursor: r.continueCursor, total, ...(await mostStarted(ctx)) };
+    // The latest 추천·명예 maps, shown first wherever they are in the list.
+    const featuredIds = (await ctx.db.query('maps').withIndex('by_featured', (q) => q.gt('featuredAt', 0)).order('desc').take(FEATURED)).map((m) => m._id);
+    return { page, isDone: r.isDone, continueCursor: r.continueCursor, total, featuredIds, ...(await mostStarted(ctx)) };
   },
 });
 
