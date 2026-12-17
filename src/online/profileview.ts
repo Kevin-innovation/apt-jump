@@ -90,11 +90,15 @@ export class ProfileView {
     const stat = (label: string, value: string) => { const d = el('div', 'profile-stat'); d.append(el('b', '', value), el('span', '', label)); return d; };
     const stats = el('div', 'profile-stats');
     stats.append(
+      // Four and four: the runner's numbers, then what they earned and what they gave and got from user maps.
       stat('이번 주 순위', p.week ? (p.week.rank ? `${p.week.rank}위` : '1000위 밖') : '기록 없음'),
       stat('이번 주 최고 점수', p.week ? `${num(p.week.score)}점` : '-'),
-      stat('받은 하트', `♥ ${num(p.hearts)}`),
-      stat('유저맵 1등', `${num(p.firsts)}개`),
+      stat('달린 판', `${num(p.runs)}판`),
       stat('도전과제', `${num(p.achievements)}개`),
+      stat('칭호', `${num(p.titles)}개`),
+      stat('받은 하트', `♥ ${num(p.hearts)}`),
+      stat('보낸 하트', `♥ ${num(p.given)}`),
+      stat('유저맵 1등', `${num(p.firsts)}개`),
     );
     const maps = el('div', 'profile-maps');
     maps.append(el('h3', '', `공유한 맵 ${p.maps.length}개`));
