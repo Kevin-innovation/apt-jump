@@ -15,6 +15,7 @@ function ago(t: number | null, now = Date.now()): string {
   if (m < 60 * 24 * 30) return `${Math.floor(m / 1440)}일 전`;
   return new Date(t).toLocaleDateString('ko-KR', { year: '2-digit', month: 'numeric', day: 'numeric' });
 }
+const REASONS: Record<string, string> = { name: '이름', impossible: '깰 수 없음', other: '기타' };
 const STATUS: Record<string, string> = { done: '등록', rejected: '무효', open: '진행 중', claimed: '확인 중' };
 type SortKey = 'nickname' | 'lastActiveAt' | 'lastLoginAt' | 'lastPlayAt' | 'runs7d' | 'plays' | 'weekBest' | 'coins' | 'joinedAt';
 const sortValue = (m: AdminMember, k: SortKey): number | string => k === 'nickname' ? (m.nickname ?? m.username ?? '') : k === 'weekBest' ? (m.weekBest?.score ?? -1) : (m[k] ?? -1);
@@ -206,7 +207,8 @@ export class AdminScreen {
           down.disabled = true;
           online.admin.removeMap(m.id).then(() => { this.say(`「${m.title}」을 내렸어요.`); return Promise.all([this.reports(), this.logs()]); }, (e) => { down.disabled = false; this.say(errorText(e)); });
         });
-        li.append(el('span', '', `${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)} · ♥ ${num(m.likes)}`), down);
+        const why = Object.entries(m.reasons).map(([k, n]) => `${REASONS[k] ?? k} ${n}`).join(', ');
+        li.append(el('span', '', `${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)}${why ? ` (${why})` : ''} · ♥ ${num(m.likes)}`), down);
         li.title = when(m.createdAt);
         return li;
       }));

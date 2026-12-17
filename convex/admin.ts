@@ -326,13 +326,16 @@ export const logs = query({
 /** Shared maps players reported, the most reported first. */
 export const reportedMaps = query({
   args: {},
-  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), reports: v.number(), likes: v.number(), createdAt: v.number() })),
+  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), reports: v.number(), likes: v.number(), createdAt: v.number(), reasons: v.record(v.string(), v.number()) })),
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const maps = await ctx.db.query('maps').withIndex('by_reports', (q) => q.gt('reports', 0)).order('desc').take(30);
-    return Promise.all(maps.map(async (m) => ({
-      id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime,
-    })));
+    return Promise.all(maps.map(async (m) => {
+      // How many reports gave each reason.
+      const reasons: Record<string, number> = {};
+      for (const r of await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(200)) reasons[r.reason ?? 'other'] = (reasons[r.reason ?? 'other'] ?? 0) + 1;
+      return { id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime, reasons };
+    }));
   },
 });
 

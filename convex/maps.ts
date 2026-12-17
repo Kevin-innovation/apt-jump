@@ -25,6 +25,9 @@ const LEADER_MAPS = 1000;
 const LEADERS = 50;
 /** The most maps one search answers with. */
 const FOUND = 40;
+/** The most one search reads out, page after page. */
+const FOUND_MAX = 200;
+export const REPORT_REASONS = ['name', 'impossible', 'other'] as const;
 const MIN_UPDATE_GAP = 3000;
 const RUN_LIFE = 2 * 3_600_000;
 /** Clock and network slack when comparing a run's length with the time it took. */
@@ -57,18 +60,6 @@ async function own(ctx: MutationCtx, id: Id<'maps'>): Promise<Doc<'maps'>> {
   if (!m || m.ownerId !== userId) throw new ConvexError(NOT_MINE);
   return m;
 }
-
-// Publishing without finishing the map is gone. These answer pages from before that, which still call them.
-export const publish = mutation({
-  args: { json: v.string() },
-  returns: v.id('maps'),
-  handler: async (): Promise<Id<'maps'>> => { throw new ConvexError(REFRESH); },
-});
-export const update = mutation({
-  args: { id: v.id('maps'), json: v.string() },
-  returns: v.null(),
-  handler: async (): Promise<null> => { throw new ConvexError(REFRESH); },
-});
 
 /**
  * Starts the maker's run that shares a map, new or (with `mapId`) a new version of one already shared. The content is
@@ -269,14 +260,14 @@ export const like = mutation({
   },
 });
 
-/** Reports a map to the admin, once per player. */
+/** Reports a map to the admin, once per player, with why. */
 export const report = mutation({
-  args: { id: v.id('maps') },
+  args: { id: v.id('maps'), reason: v.union(v.literal('name'), v.literal('impossible'), v.literal('other')) },
   returns: v.null(),
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { id, reason }) => {
     const { userId, map } = await others(ctx, id);
     if (await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', userId)).unique()) return null;
-    await ctx.db.insert('mapReports', { mapId: id, userId });
+    await ctx.db.insert('mapReports', { mapId: id, userId, reason });
     await ctx.db.patch(id, { reports: (map.reports ?? 0) + 1 });
     return null;
   },
@@ -292,6 +283,16 @@ export const social = query({
     const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
     const row = async (table: 'mapLikes' | 'mapReports') => !!me && !!(await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', me)).unique());
     return { likes: map.likes ?? 0, liked: await row('mapLikes'), reported: await row('mapReports'), mine: map.ownerId === me };
+  },
+});
+
+/** The signed-in player's own shared maps, as cards show them: for the numbers on their shelf. */
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
+    if (!me) return [];
+    return Promise.all((await mapsOf(ctx, me)).map((m) => listed(ctx, m, me)));
   },
 });
 
@@ -375,12 +376,13 @@ async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotI
 /** A shared map as a list card shows it. */
 async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
   const { holder: _, ...record } = await fastest(ctx, m);
+  const liked = !!me && !!(await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', m._id).eq('userId', me as Id<'users'>)).unique());
   const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   return {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
-    weekStarts: week?.starts ?? 0, likes: m.likes ?? 0,
+    weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked,
     ...record,
   };
 }
@@ -446,23 +448,25 @@ export const leaders = query({
  * Maps whose name or maker has the text in it, and (if given) of one difficulty, newest first. Open to guests.
  */
 export const find = query({
-  args: { text: v.string(), tier: v.optional(v.union(v.literal('new'), v.literal('easy'), v.literal('mid'), v.literal('hard'), v.literal('brutal'))) },
+  args: { text: v.string(), tier: v.optional(v.union(v.literal('new'), v.literal('easy'), v.literal('mid'), v.literal('hard'), v.literal('brutal'))), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const me = await getAuthUserId(ctx);
     const text = args.text.slice(0, 40).trim().toLowerCase();
     const tier: MapTier | undefined = args.tier;
     const makers = new Map<Id<'users'>, string>();
     const found: Doc<'maps'>[] = [];
+    const limit = Math.max(1, Math.min(FOUND_MAX, Math.floor(args.limit ?? FOUND) || FOUND));
+    let more = false;
     for (const m of await ctx.db.query('maps').withIndex('by_updated').order('desc').take(LEADER_MAPS)) {
       if (tier && mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0) !== tier) continue;
       if (text) {
         if (!makers.has(m.ownerId)) makers.set(m.ownerId, ((await ctx.db.get(m.ownerId))?.nickname ?? '').toLowerCase());
         if (!m.title.toLowerCase().includes(text) && !makers.get(m.ownerId)!.includes(text)) continue;
       }
+      if (found.length >= limit) { more = true; break; }
       found.push(m);
-      if (found.length >= FOUND) break;
     }
-    return { page: await Promise.all(found.map((m) => listed(ctx, m, me))), ...(await mostStarted(ctx)) };
+    return { page: await Promise.all(found.map((m) => listed(ctx, m, me))), more, ...(await mostStarted(ctx)) };
   },
 });
 

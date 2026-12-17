@@ -522,6 +522,7 @@ function submitRun(): void {
   if (!run || !online) return;
   const at = ++starting;
   const say = (t: string) => { if (at === starting) ui.onlineNote(t); };
+  onlineUi.offerLike(null);
   if (run.share) {
     if (!game.finished) { say('완주해야 공유돼요. 「다시 달리기」로 도전하세요.'); return; }
     const localId = mode.kind === 'map' ? mode.id : null, updating = run.share.sharedId !== null, replay = run.recorder.text();
@@ -556,6 +557,8 @@ function submitRun(): void {
       }, () => say(line));
     };
     if (!game.finished) { standing('완주해야 기록이 등록돼요.'); return; }
+    // A finished shared map: the moment to ask whether it was a good one.
+    onlineUi.offerLike(mapId ?? null);
     say('기록을 등록하는 중…');
     online.mapFinish(run.runId, run.recorder.text()).then(
       (r) => {

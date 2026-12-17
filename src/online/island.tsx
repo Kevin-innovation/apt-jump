@@ -148,10 +148,11 @@ export function connect(url: string): Online {
     shareFinish: (runId, replay) => write(() => client.action(api.maps.shareFinish, { runId: runId as Id<'mapShares'>, replay })),
     renameMap: (id, title) => write(() => client.mutation(api.maps.rename, { id: id as Id<'maps'>, title })),
     removeMap: async (id) => { await write(() => client.mutation(api.maps.remove, { id: id as Id<'maps'> })); },
-    findMaps: async (text, tier) => ({ ...(await client.query(api.maps.find, { text, ...(tier ? { tier } : {}) })), isDone: true, continueCursor: '' }),
+    findMaps: async (text, tier, limit) => ({ ...(await client.query(api.maps.find, { text, limit, ...(tier ? { tier } : {}) })), isDone: true, continueCursor: '' }),
+    myMaps: () => client.query(api.maps.mine, {}),
     mapSocial: (id) => client.query(api.maps.social, { id: id as Id<'maps'> }),
     likeMap: (id) => write(() => client.mutation(api.maps.like, { id: id as Id<'maps'> })),
-    reportMap: async (id) => { await write(() => client.mutation(api.maps.report, { id: id as Id<'maps'> })); },
+    reportMap: async (id, reason) => { await write(() => client.mutation(api.maps.report, { id: id as Id<'maps'>, reason })); },
     shareQuota: () => client.query(api.maps.shareQuota, {}),
   };
 }

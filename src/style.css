@@ -432,14 +432,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps .card > div { min-width: 0; }
 #maps .card > div span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #maps .card small { white-space: pre-line; line-height: 1.45; }
-/* Starts, completions, and the completion rate pushed to the right end; a narrow card wraps between them, never inside. */
-#maps .card .map-stats { display: flex; flex-wrap: wrap; column-gap: 1em; font-size: .85em; line-height: 1.45; color: #cfc4ee; }
-#maps .card .map-stats > span { display: inline; overflow: visible; white-space: nowrap; }
-#maps .card .map-stats > .rate { margin-left: auto; color: #7dfff0; }
 #maps .card > button { width: 100%; padding: 0 .3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #maps .card > .slot { min-height: 42px; }
-/* The latest view's sections: the badge holders, then the newest maps. */
-#shared-list > .feed-head { margin: 4px 0 0; font-size: 1em; font-weight: normal; text-align: left; color: #ffd85a; }
 /* Renaming a shared map: a box over the list, near the top so a phone's keyboard leaves it in view. */
 #map-rename { position: fixed; inset: 0; z-index: 8; display: grid; align-content: start; justify-items: center; overflow: auto; padding: max(24px, env(safe-area-inset-top)) 12px 12px; background: #0a0618cc; }
 #map-rename[hidden] { display: none; }
@@ -453,13 +447,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   .map-acts button { min-width: 0; }
 }
 
-/* A shared card has four slots (rename, take down, play, times): a little narrower, and on a phone two rows of two,
-   where another player's card, with only the last two, drops its empty ones. */
-#shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(4, 5.8em); }
-@media (max-width: 640px) {
-  #shared-list .card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #shared-list .card > .slot { display: none; }
-}
 
 /* The editor: one even bar on top, the tools as a grid of same-size tiles with the thing itself, an even form. */
 .ed-top button { min-width: 6.5em; }
@@ -819,46 +806,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   #editor:not(.tab-form) .ed-form, #editor.tab-form #ed-tools { display: none; }
 }
 
-/* Shared maps: ten to a page in two columns, each card two lines with its buttons small at the right. */
-#maps #shared-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-content: start; width: min(960px, 100%); }
-#shared-list > .feed-head, #shared-list > .more, #shared-list > p { grid-column: 1 / -1; }
-#shared-list > .feed-head { margin: 2px 0 -2px; font-size: .85em; }
-#shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); grid-template-rows: auto auto; gap: 4px 6px; padding: 6px 8px; min-height: 0; }
-#shared-list .card.is-new, #shared-list .card.is-best, #shared-list .card.is-hot { padding-top: 14px; }
-#shared-list .card > div { grid-row: 1 / span 2; }
-#shared-list .card > .slot { display: none; }
-#shared-list .card > button { min-height: 30px; padding: 0 .2em; font-size: .78em; }
-/* Another player's map has only play and times: side by side, the card's full height. */
-#shared-list .card:not(:has(> button:nth-of-type(3))) > button { grid-row: 1 / span 2; align-self: center; }
-#shared-list .card > div span { font-size: .95em; line-height: 1.3; }
-#shared-list .card small { display: block; font-size: .74em; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#shared-list .card .map-stats { flex-wrap: nowrap; column-gap: .8em; font-size: .72em; line-height: 1.35; overflow: hidden; }
-#shared-list .card .map-stats > .rate { margin-left: 0; }
-#shared-list .card-tags .new-tag, #shared-list .best-tag, #shared-list .hot-tag, #shared-list .update-tag { font-size: 10px; line-height: 14px; }
-/* A phone: one column, still compact. */
-@media (max-width: 640px) {
-  #maps #shared-list { grid-template-columns: minmax(0, 1fr); }
-  #shared-list .card { grid-template-columns: minmax(0, 1fr) repeat(2, 4.2em); }
-  #shared-list .card > div { grid-column: auto; }
-}
-/* Every word of a shared card shows: the text wraps, never ends in "…". The buttons stand one over the other in a
-   narrow column at the right (two columns for one's own map, with rename and take down). */
-#shared-list .card { grid-template-columns: minmax(0, 1fr) 4.6em; }
-#shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.6em); }
-#shared-list .card:not(:has(> button:nth-of-type(3))) > button { grid-row: auto; align-self: stretch; }
-#shared-list .card > div span, #shared-list .card small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: keep-all; }
-#shared-list .card small { white-space: pre-line; }
-#shared-list .card .map-stats { flex-wrap: wrap; overflow: visible; }
-#shared-list .card { gap: 3px 6px; padding: 5px 8px; }
-#shared-list .card.is-new, #shared-list .card.is-best, #shared-list .card.is-hot { padding-top: 13px; }
-#shared-list .card > div span { line-height: 1.25; }
-#shared-list .card small, #shared-list .card .map-stats { line-height: 1.3; }
-#shared-list .card > button { min-height: 27px; }
-#shared-list > .feed-head { margin: 0 0 -3px; }
-/* Play and times, one over the other, small: the card's height comes from its text, not its buttons. */
-#shared-list .card { grid-template-columns: minmax(0, 1fr) 4em; gap: 2px 6px; }
-#shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4em); }
-#shared-list .card > button { min-height: 23px; font-size: .72em; line-height: 1; }
 
 /* The combo in a plain bold face, read at a glance; its multiplier as five steps under it, MAX at the top. */
 #combo, #combo b, #combo span, #combo em, #fever-label { font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: 0; }
@@ -900,112 +847,108 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 
 /* The ranking's two boards, a tab each. */
 #rank-tabs { margin-bottom: 4px; }
-/*
- * Shared map cards: a stripe down the left in the colour of how hard the map has turned out, the maker and first place
- * each on a chip of their own (first place in gold), and the completion rate as a bar with its tier named.
- */
-#shared-list .card { --tier: #7a68b8; border-left: 4px solid var(--tier); align-content: center; }
-#shared-list .card[data-tier='easy'] { --tier: #6ee07a; }
-#shared-list .card[data-tier='mid'] { --tier: #ffd85a; }
-#shared-list .card[data-tier='hard'] { --tier: #ff9a4a; }
-#shared-list .card[data-tier='brutal'] { --tier: #ff5a6e; }
-#shared-list .card.is-best { box-shadow: 0 0 0 1px #ffd85a, 0 0 12px #ffd85a40; }
-#shared-list .card.is-hot { box-shadow: 0 0 0 1px #ff7a5a, 0 0 10px #ff7a5a33; }
-#shared-list .card > button { height: 28px; min-height: 0; align-self: end; }
-/* The buttons meet in the middle of a tall card: the top row's at its bottom, the second row's at its top. */
-#shared-list .card:has(> button:nth-of-type(3)) > button:nth-of-type(n+3), #shared-list .card:not(:has(> button:nth-of-type(3))) > button:nth-of-type(2) { align-self: start; }
-#shared-list .card > div > span { font-size: 1em; color: #fff6e0; }
-#shared-list .card small.map-people { display: flex; flex-wrap: wrap; gap: 3px 4px; margin: 3px 0 2px; font-size: .72em; line-height: 1.2; white-space: normal; }
-.map-people .chip { display: inline-flex; align-items: baseline; gap: .35em; max-width: 100%; padding: 1px 6px; background: #1a1236; border: 1px solid #5a4a90; }
-.map-people .chip i { font-style: normal; color: #a99bd6; }
-.map-people .chip b { font-weight: normal; color: #fff6e0; overflow-wrap: anywhere; }
-.map-people .chip.crown { background: #3a2a10; border-color: #c9962a; }
-.map-people .chip.crown i { color: #ffd85a; }
-.map-people .chip.crown i::before { content: '♛ '; }
-.map-people .chip.crown b { color: #ffe9a8; }
-.map-people .chip.crown.none { background: #1a1236; border-color: #5a4a90; }
-.map-people .chip.crown.none b { color: #8f84b8; }
-#shared-list .card .map-stats { align-items: center; column-gap: .7em; row-gap: 2px; color: #b9addd; }
-#shared-list .card .map-stats > .week { color: #ff9be6; }
-#shared-list .card .map-stats > .rate { display: inline-flex; align-items: center; gap: .45em; margin-left: auto; color: var(--tier); }
-.map-stats .meter { display: inline-block; width: 4.2em; height: 6px; background: #0d0818; box-shadow: 0 0 0 1px #3a2c6a; }
-.map-stats .meter > i { display: block; height: 100%; background: var(--tier); }
-.map-stats .tier { padding: 0 4px; font-style: normal; font-size: .9em; line-height: 1.4; color: #140c2e; background: var(--tier); }
-/*
- * Every box on a card one size: the maker's and first place's chips share a row in fixed columns (the same in every
- * card, so they line up down the list) and one height; the rate's percent has a fixed width and the tier tag one
- * width and height, whatever its word.
- */
-#shared-list .card small.map-people { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; }
-.map-people .chip { box-sizing: border-box; min-height: 1.7em; align-items: center; padding: 0 6px; }
-.map-people .chip b { min-width: 0; }
-#shared-list .card .map-stats > .rate { font-variant-numeric: tabular-nums; }
-.map-stats .rate-text { display: inline-block; min-width: 6.2em; text-align: right; white-space: nowrap; }
-.map-stats .tier { box-sizing: border-box; display: inline-grid; place-items: center; width: 4.4em; height: 1.6em; padding: 0; line-height: 1; white-space: nowrap; }
 
+/* Finding a shared map: name or maker, and a difficulty. Only on the shared tab. */
+#maps .map-find:not([hidden]) { display: flex; gap: 6px; width: min(960px, 100%); margin: 2px 0 6px; }
+#maps .map-find input { flex: 1; min-width: 0; }
+#maps .map-find select, #maps .map-find button { flex: none; }
+#maps .map-find input, #maps .map-find select { min-height: 36px; padding: 0 .6em; font: inherit; color: #f4f1f8; background: #1a1230; border: 2px solid #7a68b8; }
+#maps .map-find button { min-height: 36px; padding: 0 1em; color: #f4f1f8; background: #3a2c6a; border: 2px solid #7a68b8; }
+#maps .map-find :focus-visible { outline: 3px solid #7dfff0; outline-offset: 1px; }
+#maps[data-tab='mine'] .map-find { display: none; }
+#maps .share-left { align-self: center; padding: 0 .4em; color: #7dfff0; font-size: .85em; white-space: nowrap; }
+#maps .share-left.none { color: #ff8aa0; }
+/* The player's own shared maps: how each is doing this week. */
+#map-list .card .shelf-stats { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72em; color: #ff9be6; }
+
+/* A map's own screen (like it, or report it with a reason) and the heart after a finished shared map: the game's buttons. */
+.mt-social:not([hidden]), .r-like-row:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 6px; }
+.mt-social button, .r-like-row button { min-height: 40px; padding: 0 1em; color: #f4f1f8; background: #2c2052; border: 2px solid #7a68b8; }
+.mt-social button:hover:not(:disabled), .r-like-row button:hover:not(:disabled) { background: #3a2c6a; border-color: #b8a8ff; }
+.mt-social button:focus-visible, .r-like-row button:focus-visible { outline: 3px solid #7dfff0; outline-offset: 2px; }
+#mt-like, #r-like { color: #ffb3c8; border-color: #e0708f; }
+#mt-like[aria-pressed='true'], #r-like[aria-pressed='true'] { color: #fff; background: #b8325c; border-color: #ffb3a0; }
+#mt-report { color: #cfc4ee; }
+#mt-reasons button[data-reason] { border-color: #e0708f; }
 
 /*
- * Shared cards, final layout: every card the same height whatever it holds. Three fixed single lines (name with its
- * labels, maker and first place, counts with the rate), the buttons in a column at the right. Text too long for its
- * box never wraps: it moves like an LED sign (.ticker).
+ * Shared map cards, in one place. Every card the same height whatever it holds: three fixed single lines (the name
+ * with its labels and heart; maker and first place; the counts with the rate), and the buttons in a column at the
+ * right splitting the card's height in two. Text too long for its box never wraps: it moves like an LED sign
+ * (.ticker). A stripe down the left in the colour of how hard the map has turned out.
  */
-#maps #shared-list .card { grid-template-columns: minmax(0, 1fr) 4.4em; grid-template-rows: 1fr 1fr; gap: 0 8px; padding: 6px 8px; align-content: stretch; }
+#maps #shared-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-content: start; width: min(960px, 100%); }
+#shared-list > .feed-head, #shared-list > .more, #shared-list > p { grid-column: 1 / -1; }
+#shared-list > .feed-head { margin: 0 0 -3px; font-size: .85em; font-weight: normal; text-align: left; color: #ffd85a; }
+#maps #shared-list .card {
+  --tier: #7a68b8; grid-template-columns: minmax(0, 1fr) 4.4em; grid-template-rows: 1fr 1fr; gap: 6px 8px;
+  align-content: stretch; align-self: start; min-height: 0; padding: 6px 8px; border-left: 4px solid var(--tier);
+}
+/* One's own map has rename and take down too: two columns of buttons. */
 #maps #shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); }
 #maps #shared-list .card:is(.is-new, .is-best, .is-hot) { padding-top: 6px; }
-#maps #shared-list .card > div { grid-row: 1 / span 2; display: grid; grid-template-rows: 1.45em 1.4em 1.25em; row-gap: 3px; align-content: center; min-width: 0; }
-#maps #shared-list .card > button { height: 26px; min-height: 0; margin: 2px 0; }
-#maps #shared-list .map-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .95em; line-height: 1.45em; white-space: nowrap; }
-#maps #shared-list .map-title > .ticker { flex: 1; }
+#maps #shared-list .card[data-tier='easy'] { --tier: #6ee07a; }
+#maps #shared-list .card[data-tier='mid'] { --tier: #ffd85a; }
+#maps #shared-list .card[data-tier='hard'] { --tier: #ff9a4a; }
+#maps #shared-list .card[data-tier='brutal'] { --tier: #ff5a6e; }
+#maps #shared-list .card.is-best { box-shadow: 0 0 0 1px #ffd85a, 0 0 12px #ffd85a40; }
+#maps #shared-list .card.is-hot { box-shadow: 0 0 0 1px #ff7a5a, 0 0 10px #ff7a5a33; }
+#maps #shared-list .card > .slot { display: none; }
+#maps #shared-list .card > button { align-self: stretch; height: auto; min-height: 0; margin: 0; padding: 0 .2em; font-size: .72em; line-height: 1; }
+#maps #shared-list .card > div { grid-row: 1 / span 2; grid-column: 1; display: grid; grid-template-rows: 1.45em 1.4em 1.25em; row-gap: 3px; align-content: center; min-width: 0; }
+#maps #shared-list .card > div > * { min-height: 0; overflow: hidden; }
+/* Text inside a card a step smaller than the line it sits on (kept at low specificity, under the lines' own rules). */
+#shared-list .card > div span { font-size: .95em; line-height: 1.25; }
+#shared-list .card > div > span { font-size: 1em; }
+#shared-list .card small, #shared-list .card .map-stats { line-height: 1.3; }
+
+/* Line 1: labels, the name, the heart. */
+#maps #shared-list .map-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .95em; line-height: 1.45em; white-space: nowrap; color: #fff6e0; }
+#maps #shared-list .map-title > .ticker { flex: 1 1 auto; min-width: 0; }
 #maps #shared-list .map-title > .card-tags { position: static; flex: none; display: flex; gap: 3px; }
 #maps #shared-list .map-title > .card-tags > * { position: static; font-size: 10px; line-height: 15px; box-shadow: none; }
-#maps #shared-list .card small.map-people { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; margin: 0; height: 100%; font-size: .72em; }
-#maps #shared-list .map-people .chip { display: flex; align-items: center; gap: .4em; min-width: 0; height: 100%; min-height: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; }
-#maps #shared-list .map-people .chip i { flex: none; }
-#maps #shared-list .map-people .chip .ticker { flex: 1; color: #fff6e0; }
-#maps #shared-list .map-people .chip.crown .ticker { color: #ffe9a8; }
-#maps #shared-list .map-people .chip.crown.none .ticker { color: #8f84b8; }
-#maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; }
-#maps #shared-list .card .map-stats > span { flex: none; }
-#maps #shared-list .card .map-stats > .rate { gap: .4em; margin-left: auto; }
-#maps #shared-list .map-stats .meter { width: 3.2em; }
-#maps #shared-list .map-stats .rate-text { min-width: 2.6em; }
-#maps #shared-list .map-stats .tier { width: 3.8em; height: 1.45em; font-size: .95em; }
+#maps #shared-list .card .card-like {
+  flex: none; height: 1.35em; min-height: 0; padding: 0 .45em; font-size: .72em; line-height: 1; white-space: nowrap;
+  color: #ffb3c8; background: #2c2052; border: 1px solid #e0708f; font-variant-numeric: tabular-nums;
+}
+#maps #shared-list .card .card-like[aria-pressed='true'] { color: #fff; background: #b8325c; border-color: #ffb3a0; }
+#maps #shared-list .card .card-like:disabled { opacity: 1; cursor: default; color: #c9a6b8; border-color: #5a4470; }
+#maps #shared-list .card .card-like:focus-visible { outline: 2px solid #7dfff0; outline-offset: 1px; }
 
+/* Line 2: the maker's chip and, in gold, first place's, in fixed columns that line up down the list. */
+#maps #shared-list .card small.map-people { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; height: 100%; margin: 0; font-size: .72em; }
+#maps #shared-list .map-people .chip { box-sizing: border-box; display: flex; align-items: center; gap: .4em; min-width: 0; height: 100%; padding: 0 6px; overflow: hidden; white-space: nowrap; background: #1a1236; border: 1px solid #5a4a90; }
+#maps #shared-list .map-people .chip i { flex: none; font-style: normal; color: #a99bd6; }
+#maps #shared-list .map-people .chip .ticker { flex: 1; color: #fff6e0; }
+#maps #shared-list .map-people .chip.crown { background: #3a2a10; border-color: #c9962a; }
+#maps #shared-list .map-people .chip.crown i { color: #ffd85a; }
+#maps #shared-list .map-people .chip.crown i::before { content: '♛ '; }
+#maps #shared-list .map-people .chip.crown .ticker { color: #ffe9a8; }
+#maps #shared-list .map-people .chip.crown.none { background: #1a1236; border-color: #5a4a90; }
+#maps #shared-list .map-people .chip.crown.none .ticker { color: #8f84b8; }
+
+/* Line 3: the counts give way when the line is full; the rate and its tier tag always show whole. */
+#maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; color: #b9addd; }
+#maps #shared-list .card .map-stats > span:not(.rate) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#maps #shared-list .card .map-stats > .week { flex-shrink: 3; color: #ff9be6; }
+#maps #shared-list .card .map-stats > .rate { display: inline-flex; flex: none; align-items: center; gap: .4em; margin-left: auto; color: var(--tier); font-variant-numeric: tabular-nums; }
+/* The % and the tier's colour say what a bar would. */
+#maps #shared-list .map-stats .meter { display: none; }
+#maps #shared-list .map-stats .rate-text { display: inline-block; min-width: 2.6em; text-align: right; }
+#maps #shared-list .map-stats .tier { box-sizing: border-box; display: inline-grid; place-items: center; width: 3.8em; height: 1.45em; padding: 0; font-size: .95em; font-style: normal; line-height: 1; color: #140c2e; background: var(--tier); }
+
+/* Any line too long for its box: still, or sliding to its end and back. */
 .ticker { display: block; min-width: 0; overflow: hidden; white-space: nowrap; }
-.ticker > span { display: inline-block; white-space: nowrap; }
+.ticker > span { display: inline-block; overflow: visible; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .ticker.is-moving { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent); }
 @media (prefers-reduced-motion: no-preference) {
   .ticker.is-moving > span { animation: ticker var(--dur, 6s) ease-in-out infinite alternate; }
 }
 @keyframes ticker { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift, 0)); } }
-/* Older rules let card text wrap: a ticker's line never does, and no line of the card can grow it. */
-#maps #shared-list .card .ticker, #maps #shared-list .card .ticker > span { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
-#maps #shared-list .card .ticker > span { display: inline-block; overflow: visible; }
-#maps #shared-list .card > div > * { min-height: 0; overflow: hidden; }
-/* A page with fewer rows (the first, under its headings) doesn't stretch its cards to fill the space. */
-#maps #shared-list { align-content: start; }
-#maps #shared-list .card { align-self: start; }
-/* Finding a shared map: name or maker, and a difficulty. Only on the shared tab. */
-#maps .map-find:not([hidden]) { display: flex; gap: 6px; width: min(960px, 100%); margin: 2px 0 6px; }
-#maps .map-find input { flex: 1; min-width: 0; }
-#maps .map-find select, #maps .map-find button { flex: none; }
-#maps[data-tab='mine'] .map-find { display: none; }
-#maps .share-left { align-self: center; padding: 0 .4em; color: #7dfff0; font-size: .85em; white-space: nowrap; }
-#maps .share-left.none { color: #ff8aa0; }
-#maps .map-stats .likes { color: #ff8aa0; }
-/* A map's own screen: like it, or report it. */
-.mt-social:not([hidden]) { display: flex; gap: 8px; justify-content: center; margin: 2px 0 6px; }
-#mt-like[aria-pressed='true'] { color: #ff8aa0; border-color: #ff8aa0; }
-#maps .map-find input, #maps .map-find select { min-height: 36px; padding: 0 .6em; font: inherit; color: #f4f1f8; background: #1a1230; border: 2px solid #7a68b8; }
-#maps .map-find button { min-height: 36px; padding: 0 1em; color: #f4f1f8; background: #3a2c6a; border: 2px solid #7a68b8; }
-#maps .map-find :focus-visible { outline: 3px solid #7dfff0; outline-offset: 1px; }
-/* The rate and its tier tag always show whole: the counts on the left give way when a row is full. */
-#maps #shared-list .card .map-stats > span:not(.rate) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#maps #shared-list .card .map-stats > .rate { flex: none; }
-#maps #shared-list .card .map-stats > .likes { flex-shrink: 2; }
-#maps #shared-list .card .map-stats > .week { flex-shrink: 3; }
-/* The % and the tier's colour say what the bar did: without it the counts keep their room. */
-#maps #shared-list .map-stats .meter { display: none; }
-/* The buttons split the card's height in two equal halves, edge to edge with the info beside them. */
-#maps #shared-list .card { row-gap: 6px; }
-#maps #shared-list .card > button { height: auto; min-height: 0; margin: 0; align-self: stretch; }
+
+/* A phone: one column. */
+@media (max-width: 640px) {
+  #maps #shared-list { grid-template-columns: minmax(0, 1fr); }
+}
+/* One's own map's heart, and a report already sent: plain, not faded. */
+#mt-like:disabled, #mt-report:disabled { opacity: 1; cursor: default; color: #a99bd6; border-color: #5a4a90; }

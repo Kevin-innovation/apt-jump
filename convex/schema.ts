@@ -47,8 +47,6 @@ export default defineSchema({
     renamedAt: v.optional(v.number()),
     // Verified completions over the map's whole life, whatever its content; counted from 3.4.0 on (absent: none yet).
     plays: v.optional(v.number()),
-    // 3.7.0's start counter, seeded from completions; no longer read or written. Kept because stored maps have it.
-    attempts: v.optional(v.number()),
     // The card's counts, both from 3.7.1 on (absent: none yet): public runs started, and those of them verified clear.
     rateAttempts: v.optional(v.number()), rateCompletions: v.optional(v.number()),
     // When a verified update last changed the content (and so began its times anew); absent if it never has.
@@ -61,7 +59,8 @@ export default defineSchema({
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
   // A report of a shared map, for the admin to look at.
-  mapReports: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
+  // reason: 'name' (an unfit name), 'impossible' (can't be finished) or 'other'; absent on reports from before reasons.
+  mapReports: defineTable({ mapId: v.id('maps'), userId: v.id('users'), reason: v.optional(v.string()) }).index('by_map_user', ['mapId', 'userId']),
   // Public starts of each map over one ranking week (Monday 00:00 KST): what BEST!, HOT and 주간 인기순 go by.
   mapWeeks: defineTable({ week: v.string(), mapId: v.id('maps'), starts: v.number() })
     .index('by_week_starts', ['week', 'starts']).index('by_week_map', ['week', 'mapId']),

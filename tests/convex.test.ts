@@ -315,8 +315,8 @@ describe('shared maps', () => {
     // Liked and reported by another player; the maker can do neither.
     expect(await b.as.mutation(api.maps.like, { id })).toEqual({ liked: true, likes: 1 });
     await expect(a.as.mutation(api.maps.like, { id })).rejects.toThrow('내가 올린');
-    await b.as.mutation(api.maps.report, { id });
-    await b.as.mutation(api.maps.report, { id });
+    await b.as.mutation(api.maps.report, { id, reason: 'name' });
+    await b.as.mutation(api.maps.report, { id, reason: 'other' });
     expect(await b.as.query(api.maps.social, { id })).toEqual({ likes: 1, liked: true, reported: true, mine: false });
     expect((await t.run((ctx) => ctx.db.get(id)))!.reports).toBe(1);
     await a.as.mutation(api.maps.remove, { id });

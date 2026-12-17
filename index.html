@@ -97,6 +97,7 @@
     <p id="r-best"></p>
     <p id="r-medal" class="ye"></p>
     <p id="r-online" class="keys" role="status"></p>
+    <p id="r-like-row" class="r-like-row" hidden><button type="button" id="r-like" aria-pressed="false">♡ 이 맵 좋아요</button></p>
     <dl>
       <div><dt>거리</dt><dd id="r-dist"></dd></div>
       <div><dt>동전</dt><dd id="r-coins"></dd></div>
@@ -191,6 +192,12 @@
     <div id="mt-social" class="mt-social" hidden>
       <button type="button" id="mt-like" aria-pressed="false">♡ 좋아요</button>
       <button type="button" id="mt-report">신고</button>
+    </div>
+    <div id="mt-reasons" class="mt-social" role="group" aria-label="신고 이유" hidden>
+      <button type="button" data-reason="name">부적절한 이름</button>
+      <button type="button" data-reason="impossible">깰 수 없음</button>
+      <button type="button" data-reason="other">기타</button>
+      <button type="button" id="mt-reasons-cancel">취소</button>
     </div>
     <p id="mt-mine" class="ye"></p>
     <div id="mt-list" class="page-list"></div>

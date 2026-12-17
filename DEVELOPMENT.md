@@ -43,8 +43,10 @@ pch check dist     # Patch 헤드리스 검사 (로그인 불필요)
 - 주간 집계: `mapWeeks`(주·맵·시작 수)에 `maptimes.start`/`countStart`가 더합니다. 3.12.0부터 제작자 본인의 시작은 세지 않습니다. BEST!/HOT과 「주간 인기순」은 이번 주 행 기준이며, 이번 주에 아직 시작이 하나도 없으면(월요일 새벽) 지난주 것을 보여 줍니다(`popularWeek`).
 - 하루 공유 한도: 새 맵은 하루(KST) 3개까지(`users.mapDay`/`mapsToday`, `shareStart`·`shareSettle`에서 확인). 이미 공유한 맵의 갱신은 세지 않습니다. 남은 수는 `maps.shareQuota`.
 - 유저맵 순위(`maps.leaders`): 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어 많은 순. 1등은 `maps.holderId`에 저장해 두고 기록 확정(`maptimes.settle`)과 내용 갱신 때 다시 계산합니다. 값이 없는 예전 맵은 그 자리에서 계산하며, `maps.backfillHolders`(내부 함수)로 한 번 채웁니다.
-- 찾기(`maps.find`): 최근 갱신 순으로 1,000개 안에서 이름·제작자 닉네임 부분 일치와 난이도(`src/maptier.ts`, 카드와 같은 기준)로 걸러 40개까지.
-- 좋아요·신고(`maps.like`/`report`/`social`, `mapLikes`/`mapReports`): 로그인한 다른 회원만, 한 사람당 하나. 좋아요 수는 `maps.likes`(「좋아요순」은 `by_likes`). 신고된 맵은 관리자 화면 「신고된 맵」에서 보고 `admin.removeMap`으로 내립니다(관리 기록에 제작자와 맵 이름). 맵을 내리면(`takeDown`) 내용·이번 주 집계·좋아요·신고가 함께 지워지고 시간 기록은 남습니다.
+- 찾기(`maps.find`): 최근 갱신 순으로 1,000개 안에서 이름·제작자 닉네임 부분 일치와 난이도(`src/maptier.ts`, 카드와 같은 기준)로 걸러 40개씩(`limit`, 최대 200). 결과의 `more`가 참이면 화면의 「다음」이 40개를 더 불러옵니다.
+- 좋아요·신고(`maps.like`/`report`/`social`, `mapLikes`/`mapReports`): 로그인한 다른 회원만, 한 사람당 하나. 좋아요는 카드의 ♥, 맵 기록 화면, 공유 맵 완주 직후 결과 화면에서 누릅니다(카드의 `liked`). 신고는 이유(`name` 이름 / `impossible` 깰 수 없음 / `other` 기타)를 고르며 관리자 화면에 이유별 수가 나옵니다. 좋아요 수는 `maps.likes`(「좋아요순」은 `by_likes`). 신고된 맵은 관리자 화면 「신고된 맵」에서 보고 `admin.removeMap`으로 내립니다(관리 기록에 제작자와 맵 이름). 맵을 내리면(`takeDown`) 내용·이번 주 집계·좋아요·신고가 함께 지워지고 시간 기록은 남습니다.
+- 내 맵 통계(`maps.mine`): 내 맵 탭의 공유한 맵 카드에 이번 주 플레이 수·좋아요·1등을 한 줄로 보여 줍니다.
+- 정리(3.13.0): 완주 없이 공개하던 옛 `maps.publish`/`update`를 지웠습니다. 쓰이지 않던 `maps.attempts`는 운영 DB에 값이 없음을 확인하고 스키마에서 뺐습니다. 공유 카드 CSS는 `src/style.css`의 「Shared map cards, in one place」 블록 하나에 모았습니다.
 
 ## 온라인 (Convex)
 
