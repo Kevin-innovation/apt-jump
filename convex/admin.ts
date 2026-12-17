@@ -11,6 +11,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { notify } from './notifications';
 import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
+import { PICK_NAMES, pickKey, setPick } from './picks';
 
 /** The one admin: the account that owns this sign-in id in Convex Auth's username component. */
 export const ADMIN_USERNAME = 'kvkvkv';
@@ -340,6 +341,68 @@ export const reportedMaps = query({
       for (const r of await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(200)) reasons[r.reason ?? 'other'] = (reasons[r.reason ?? 'other'] ?? 0) + 1;
       return { id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime, reasons };
     }));
+  },
+});
+
+/** Shop coins the maker gets when a map is made 추천 (1) and 명예 (2): each level pays once, the first time it is reached. */
+export const FEATURE_COINS = [0, 2000, 5000] as const;
+const FEATURE_NAMES = ['', '추천', '명예'] as const;
+
+/** Maps to choose from: the most started, and every featured one. */
+export const featureCandidates = query({
+  args: {},
+  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), featured: v.number(), starts: v.number(), clears: v.number(), likes: v.number() })),
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const top = await ctx.db.query('maps').withIndex('by_rateAttempts').order('desc').take(40);
+    const picked = await ctx.db.query('maps').withIndex('by_featured', (q) => q.gt('featuredAt', 0)).order('desc').take(40);
+    const seen = new Set<string>(), out = [];
+    for (const m of [...picked, ...top]) {
+      if (seen.has(m._id)) continue;
+      seen.add(m._id);
+      out.push({ id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', featured: m.featured ?? 0, starts: m.rateAttempts ?? 0, clears: m.rateCompletions ?? 0, likes: m.likes ?? 0 });
+    }
+    return out;
+  },
+});
+
+/** Makes a map 추천 (1), 명예 (2) or neither (0); a level the maker reaches for the first time pays them, and they hear it. */
+export const feature = mutation({
+  args: { id: v.id('maps'), level: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { id, level }) => {
+    const adminId = await requireAdmin(ctx);
+    if (level !== 0 && level !== 1 && level !== 2) throw new ConvexError('잘못된 단계입니다.');
+    const m = await ctx.db.get(id);
+    if (!m) throw new ConvexError('맵을 찾을 수 없습니다.');
+    const was = m.featured ?? 0;
+    await ctx.db.patch(id, level ? { featured: level, featuredAt: Date.now() } : { featured: 0, featuredAt: 0 });
+    const owner = await ctx.db.get(m.ownerId);
+    if (!owner) return null;
+    await log(ctx, adminId, owner, 'feature', 0, { amount: level, note: m.title });
+    if (level > was) {
+      // Up from what it had: what the new level pays beyond the old one.
+      const pay = FEATURE_COINS[level] - FEATURE_COINS[was];
+      await ctx.db.patch(owner._id, { coins: (owner.coins ?? 0) + pay, coinsEarned: (owner.coinsEarned ?? 0) + pay });
+      await notify(ctx, owner._id, 'featured', () => `내 맵 「${m.title}」이(가) ${FEATURE_NAMES[level]} 맵이 됐어요! 코인 +${pay.toLocaleString('ko-KR')}`);
+    }
+    return null;
+  },
+});
+
+/** Makes a map today's map or this week's challenge, in place of the one chosen. */
+export const pick = mutation({
+  args: { id: v.id('maps'), kind: v.union(v.literal('day'), v.literal('week')) },
+  returns: v.null(),
+  handler: async (ctx, { id, kind }) => {
+    const adminId = await requireAdmin(ctx);
+    const m = await ctx.db.get(id);
+    if (!m) throw new ConvexError('맵을 찾을 수 없습니다.');
+    await setPick(ctx, pickKey(kind, Date.now()), id);
+    const owner = await ctx.db.get(m.ownerId);
+    if (owner) await log(ctx, adminId, owner, 'pick', 0, { note: `${PICK_NAMES[kind]}: ${m.title}` });
+    if (owner) await notify(ctx, owner._id, 'picked', () => `내 맵 「${m.title}」이(가) ${PICK_NAMES[kind]}으로 뽑혔어요!`);
+    return null;
   },
 });
 

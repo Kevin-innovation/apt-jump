@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.19.0', date: '2026-12-17', title: '오늘의 맵 · 주간 도전 · 추천 맵',
+    notes: [
+      '매일 「오늘의 맵」, 매주 「주간 도전 맵」이 뽑혀요. 첫 화면 「오늘의 도전」에서 확인하고, 완주하면 코인 +300 / +1500',
+      '운영자가 고른 「추천」·「명예」 맵이 유저 맵 목록 위쪽에 금색·보라색 테두리로 보여요. 뽑힌 맵의 제작자는 코인 보상을 받아요',
+    ],
+  },
+  {
     version: '3.18.0', date: '2026-12-17', title: '유저 맵 도전: 진행률 · 연습 · 숨은 코인 · 별',
     notes: [
       '유저 맵에서 넘어지면 진행률(%)과 몇 번째 도전인지 보여 주고, 내 최고 진행률을 맵마다 기억해요',

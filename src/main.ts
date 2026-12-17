@@ -610,7 +610,8 @@ function submitRun(): void {
     say('기록을 등록하는 중…');
     online.mapFinish(run.runId, run.recorder.text()).then(
       (r) => {
-        const gains = [r.stars ? `첫 완주 ★${r.stars}` : '', r.found ? `숨은 코인 ${r.found}개 발견 · 코인 +${r.paid.toLocaleString('ko-KR')}` : ''].filter(Boolean).join(' · ');
+        const picks = r.picks.map((k) => (k === 'day' ? '오늘의 맵' : '주간 도전')).join('·');
+        const gains = [r.stars ? `첫 완주 ★${r.stars}` : '', r.found ? `숨은 코인 ${r.found}개 발견` : '', picks ? `${picks} 완주!` : '', r.paid ? `코인 +${r.paid.toLocaleString('ko-KR')}` : ''].filter(Boolean).join(' · ');
         const line = (r.best ? `${timeText(r.timeMs)} 내 최단 기록을 등록했어요!` : '내 최단 기록에는 못 미쳤어요.') + (gains ? ` · ${gains}` : '');
         // A finish verified: someone else's map may now be given stars.
         if (mapId && !onlineUi.isMine(mapId)) onlineUi.offerStars(mapId, onlineUi.mineOf(mapId)?.vote ?? 0);
