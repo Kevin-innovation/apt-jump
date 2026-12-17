@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../convex/_generated/api';
+import { api, internal } from '../convex/_generated/api';
 import schema from '../convex/schema';
 import { dayKey } from '../src/daily';
 import { PRACTICE, serializeMap } from '../src/maps';
@@ -60,6 +60,8 @@ it('caps new maps a day, badges this week’s most started, and ranks players by
   // A page at a time: more is there to ask for.
   expect(await t.query(api.maps.find, { text: '', limit: 2 })).toMatchObject({ more: true, page: [{}, {}] });
 
+  // Maps written straight to the database skip the counts the board keeps; the operator's rebuild adds them up.
+  expect(await t.mutation(internal.maps.rebuildStats, {})).toMatchObject({ maps: 3 });
   const board = await t.withIdentity({ subject: a }).query(api.maps.leaders, {});
   expect(board.top.map((r) => [r.rank, r.nickname, r.firsts, r.mine])).toEqual([[1, '비이', 2, false], [2, '에이', 1, true]]);
   expect(board.mine).toEqual({ rank: 2, firsts: 1 });

@@ -9,6 +9,7 @@ import { timeOf } from '../src/mapreplay';
 import { buildCourse, PRACTICE, type GameMap } from '../src/maps';
 import { Recorder, SIM_VERSION } from '../src/replay';
 import { share } from './share';
+import { refreshHolder } from '../convex/maps';
 
 // Real sign-in is in auth.test.ts: here the caller's identity names the user row.
 vi.mock('@convex-dev/auth/server', async (original) => ({
@@ -30,7 +31,7 @@ async function setup() {
   const a = await player('에이'), b = await player('비이');
   const mapId = await share(a.as, PRACTICE);
   clock = Date.now();
-  return { t, a, b, mapId };
+  return { t, a, b, mapId, player };
 }
 /** The bot's run of a map, to wherever it ends. */
 function play(map: GameMap) {
@@ -46,7 +47,7 @@ beforeEach(() => { clock = NOW; });
 describe('map times', () => {
   it('saves a run that really finishes, once, and shows it by map', async () => {
     expect(run.finished).toBe(true);
-    const { t, a, b, mapId } = await setup();
+    const { t, a, b, mapId, player } = await setup();
     await expect(t.mutation(api.maptimes.start, { mapId, version: SIM_VERSION })).rejects.toThrow('로그인');
     const { runId } = await b.as.mutation(api.maptimes.start, { mapId, version: SIM_VERSION });
     later(run.ms + 1000);
@@ -54,9 +55,19 @@ describe('map times', () => {
     await expect(b.as.action(api.maptimes.finish, { runId, replay: run.text })).rejects.toThrow('이미 제출');
     expect((await b.as.query(api.maptimes.board, { mapId }))!.mine).toMatchObject({ rank: 1, timeMs: run.ms });
     expect((await t.query(api.maptimes.board, { mapId }))!.top).toMatchObject([{ rank: 1, nickname: '비이', timeMs: run.ms, mine: false }]);
-    // The map keeps who holds its first place.
+    // The map keeps who holds its first place, and the firsts board counts it.
     expect((await t.run((ctx) => ctx.db.get(mapId)))!.holderId).toBe(b.id);
+    expect((await t.query(api.maps.leaders, {})).top).toMatchObject([{ nickname: '비이', firsts: 1 }]);
     expect((await a.as.query(api.maps.list, { order: 'new', paginationOpts: { numItems: 10, cursor: null } })).page[0]).toMatchObject({ best: run.ms, bestTied: 1 });
+    // Someone faster takes it: the board moves, and b hears who did.
+    const c = await player('씨이');
+    await t.run(async (ctx) => {
+      const map = (await ctx.db.get(mapId))!;
+      await ctx.db.insert('mapTimes', { mapId, bodyId: map.bodyId, userId: c.id, timeMs: run.ms - 100, achievedAt: Date.now() });
+      await refreshHolder(ctx, mapId);
+    });
+    expect((await t.query(api.maps.leaders, {})).top).toMatchObject([{ nickname: '씨이', firsts: 1 }]);
+    expect((await b.as.query(api.notifications.list, {})).items.map((n) => [n.kind, n.text])).toEqual([['first', '씨이님이 「연습 옥상」에서 내 1등을 가져갔어요']]);
   });
 
   it('refuses unfinished, too quick and suspended submissions', async () => {

@@ -1,33 +1,51 @@
 import { track } from '@vercel/analytics';
 import { Pager } from '../pager';
-import { COSTUMES, DEFAULT_COSTUME, type Costume } from '../shop';
-import { makeSprites } from '../sprites';
+import { COSTUMES, costumeById, DECOS, DEFAULT_COSTUME, DEFAULT_DECO, DEFAULT_EFFECT, EFFECTS, type Costume, type Effect, type ShopKind } from '../shop';
+import { makeSprites, tint } from '../sprites';
 import { errorText, type Online, type ShopState } from './types';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const num = (n: number) => n.toLocaleString('ko-KR');
 
+/** The shop's tabs, in order. */
+const TABS: readonly [ShopKind, string][] = [['costume', '코스튬'], ['effect', '달리기 효과'], ['deco', '이름 꾸미기']];
+interface Item { id: string; name: string; text: string; price: number }
+const DEFAULT: Record<ShopKind, string> = { costume: DEFAULT_COSTUME, effect: DEFAULT_EFFECT, deco: DEFAULT_DECO };
+
 /**
- * The shop: costumes for now, each with the runner running in it. Coins and what is owned come from the server,
- * which alone takes payment; the page only asks.
+ * The shop: costumes, running effects and name decorations, each tab its own list. Coins and what is owned come from
+ * the server, which alone takes payment; the page only asks.
  */
 export class ShopView {
   private state: ShopState | null = null;
   private pages = new Pager($('shop-list'), $('shop-pager'));
-  /** The costume whose buy button was pressed once: a second press buys. */
+  private tab: ShopKind = 'costume';
+  /** The item whose buy button was pressed once: a second press buys. */
   private sure: string | null = null;
   private frame = 0;
+  private tick = 0;
   private timer = 0;
-  private previews: { canvas: HTMLCanvasElement; frames: HTMLCanvasElement[] }[] = [];
+  private previews: ((frame: number, tick: number) => void)[] = [];
   private ticket = 0;
 
-  constructor(private online: () => Online | null, private signedIn: () => boolean, private dress: (id: string) => void) {}
+  constructor(private online: () => Online | null, private signedIn: () => boolean, private dress: (s: ShopState) => void) {
+    const tabs = $('shop-tabs');
+    tabs.replaceChildren(...TABS.map(([kind, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.kind = kind;
+      b.textContent = label;
+      b.addEventListener('click', () => { this.tab = kind; this.sure = null; this.say(''); this.render(true); });
+      return b;
+    }));
+  }
 
   async open(): Promise<void> {
     const ticket = ++this.ticket;
     this.sure = null;
     this.say('');
-    this.render();
+    this.render(true);
     this.animate(true);
     const online = this.online();
     if (!online || !this.signedIn()) { this.state = null; this.render(); return; }
@@ -35,7 +53,7 @@ export class ShopView {
       const s = await online.shop();
       if (ticket !== this.ticket) return;
       this.state = s;
-      if (s) this.dress(s.costume);
+      if (s) this.dress(s);
     } catch (e) {
       if (ticket === this.ticket) this.say(errorText(e));
     }
@@ -55,62 +73,99 @@ export class ShopView {
     this.timer = window.setInterval(() => {
       if ($('shop').hidden) { this.animate(false); return; }
       this.frame = (this.frame + 1) % 4;
-      for (const p of this.previews) {
-        const g = p.canvas.getContext('2d');
-        if (!g) continue;
-        g.clearRect(0, 0, p.canvas.width, p.canvas.height);
-        g.drawImage(p.frames[this.frame]!, 3, 2);
-      }
+      this.tick++;
+      for (const draw of this.previews) draw(this.frame, this.tick);
     }, 110);
   }
 
-  private render(): void {
+  private items(): readonly Item[] {
+    return this.tab === 'costume' ? COSTUMES : this.tab === 'effect' ? EFFECTS : DECOS;
+  }
+
+  private render(first = false): void {
     const s = this.state, guest = !this.signedIn() || !this.online();
+    for (const b of $('shop-tabs').querySelectorAll<HTMLButtonElement>('[data-kind]')) b.setAttribute('aria-selected', String(b.dataset.kind === this.tab));
     $('shop-coins').textContent = s ? num(s.coins) : '-';
     $('shop-wallet').title = guest ? '로그인하면 순위 판에서 모은 동전이 코인으로 쌓여요' : '순위 판에서 모은 동전이 코인으로 쌓여요';
     if (guest && !$('shop-msg').textContent) this.say('로그인하고 달리면 모은 동전이 코인으로 쌓여요.');
     this.previews = [];
-    this.pages.set(COSTUMES.map((c) => this.card(c, s, guest)), true);
+    this.pages.set(this.items().map((c) => this.card(c, s, guest)), !first);
   }
 
-  private card(c: Costume, s: ShopState | null, guest: boolean): HTMLElement {
-    const owned = c.id === DEFAULT_COSTUME || !!s?.owned.includes(c.id), worn = (s?.costume ?? DEFAULT_COSTUME) === c.id;
-    const card = document.createElement('article');
-    card.className = `shop-card${worn ? ' is-worn' : owned ? ' is-owned' : ''}`;
+  /** What is worn of this tab's kind. */
+  private worn(s: ShopState | null): string {
+    const kind = this.tab;
+    return (kind === 'costume' ? s?.costume : kind === 'effect' ? s?.effect : s?.deco) ?? DEFAULT[kind];
+  }
+
+  private picture(c: Item): HTMLElement {
+    if (this.tab === 'deco') {
+      // A line of the board as it would look, the player's own name on it.
+      const row = document.createElement('div');
+      row.className = `shop-deco rank ${decoClass(c.id)}`;
+      row.setAttribute('aria-hidden', 'true');
+      const place = document.createElement('span');
+      place.className = 'rank-place';
+      place.textContent = '1';
+      const nick = document.createElement('span');
+      nick.className = 'rank-nick';
+      nick.textContent = this.nickname() || '닉네임';
+      // An empty last cell, so the board's rule for its last column (a number) leaves the name alone.
+      row.append(place, nick, document.createElement('span'));
+      return row;
+    }
     const canvas = document.createElement('canvas');
     canvas.className = 'shop-pic';
-    canvas.width = 20; canvas.height = 20;
-    const frames = makeSprites(c.pal).run;
-    canvas.getContext('2d')?.drawImage(frames[this.frame]!, 3, 2);
-    this.previews.push({ canvas, frames });
-    // Pressing the picture shows the costume large, in every move.
+    const g = canvas.getContext('2d')!;
+    let draw: (frame: number, tick: number) => void;
+    if (this.tab === 'costume') {
+      canvas.width = 20; canvas.height = 20;
+      const frames = makeSprites((c as Costume).pal).run;
+      draw = (frame) => { g.clearRect(0, 0, 20, 20); g.drawImage(frames[frame]!, 3, 2); };
+    } else {
+      canvas.width = 32; canvas.height = 20;
+      draw = fxDrawer(g, costumeById(this.state?.costume).pal, c as Effect, 32, 20);
+    }
+    draw(this.frame, this.tick);
+    this.previews.push(draw);
+    // Pressing the picture shows it large, in every move.
     const look = document.createElement('button');
     look.type = 'button';
     look.className = 'shop-look';
     look.setAttribute('aria-label', `${c.name} 크게 보기`);
     look.title = '크게 보기';
     look.append(canvas);
-    look.addEventListener('click', () => previewCostume(c));
+    look.addEventListener('click', () => this.tab === 'costume' ? previewCostume(c as Costume) : previewEffect(c as Effect, costumeById(this.state?.costume).pal));
+    return look;
+  }
+
+  /** The signed-in player's name, for the decorations' sample line. */
+  private nickname(): string { const a = this.online()?.account(); return a?.status === 'in' ? a.nickname ?? '' : ''; }
+
+  private card(c: Item, s: ShopState | null, guest: boolean): HTMLElement {
+    const free = c.price === 0, owned = free || !!s?.owned.includes(c.id), worn = this.worn(s) === c.id;
+    const card = document.createElement('article');
+    card.className = `shop-card shop-${this.tab}${worn ? ' is-worn' : owned ? ' is-owned' : ''}`;
     const name = document.createElement('b');
     name.textContent = c.name;
     const text = document.createElement('p');
     text.textContent = c.text;
     const price = document.createElement('span');
     price.className = 'shop-price';
-    if (owned) price.textContent = c.price ? '보유' : '기본';
+    if (owned) price.textContent = free ? '기본' : '보유';
     else { const coin = document.createElement('i'); coin.className = 'coin'; price.append(coin, num(c.price)); }
     const b = document.createElement('button');
     b.type = 'button';
     const short = s !== null && !owned && s.coins < c.price;
-    b.textContent = guest ? (owned ? '기본 착용' : '로그인 필요') : worn ? '착용 중' : owned ? '착용' : short ? '코인 부족' : this.sure === c.id ? `${num(c.price)} 코인으로 구매` : '구매';
+    b.textContent = guest ? (free ? '기본' : '로그인 필요') : worn ? '착용 중' : owned ? '착용' : short ? '코인 부족' : this.sure === c.id ? `${num(c.price)} 코인으로 구매` : '구매';
     b.disabled = guest || worn || short;
     if (!owned && !short && !guest) b.className = this.sure === c.id ? 'buy sure' : 'buy';
     b.addEventListener('click', () => { void (owned ? this.wear(c) : this.buy(c)); });
-    card.append(look, name, text, price, b);
+    card.append(this.picture(c), name, text, price, b);
     return card;
   }
 
-  private async buy(c: Costume): Promise<void> {
+  private async buy(c: Item): Promise<void> {
     const online = this.online();
     if (!online) return;
     // A purchase takes two presses: the first only asks.
@@ -119,23 +174,103 @@ export class ShopView {
     try {
       this.state = await online.buy(c.id);
       track('costume_buy', { costume: c.id, price: c.price });
-      this.dress(this.state.costume);
-      this.say(`${c.name}을(를) 샀어요! 바로 입었어요.`);
+      this.dress(this.state);
+      this.say(`${c.name}을(를) 샀어요! 바로 착용했어요.`);
     } catch (e) { this.say(errorText(e)); }
     this.render();
   }
 
-  private async wear(c: Costume): Promise<void> {
+  private async wear(c: Item): Promise<void> {
     const online = this.online();
     if (!online) return;
     this.sure = null;
     try {
       this.state = await online.wear(c.id);
-      this.dress(this.state.costume);
+      this.dress(this.state);
       this.say(`${c.name} 착용!`);
     } catch (e) { this.say(errorText(e)); }
     this.render();
   }
+}
+
+/** The class a name decoration puts on its line and name (none for the plain one). */
+export function decoClass(id: string | null | undefined): string {
+  return id && id !== DEFAULT_DECO && DECOS.some((d) => d.id === id) ? `deco-${id}` : '';
+}
+
+/**
+ * Draws a running effect on a small stage, the runner in place and the world going by: steps left behind, dust
+ * on each landing of a hop, or afterimages trailing. Returns the frame's drawing; all it needs is made here, once.
+ */
+export function fxDrawer(g: CanvasRenderingContext2D, pal: Costume['pal'], fx: Effect, w: number, h: number): (frame: number, tick: number) => void {
+  const art = makeSprites(pal), ground = h - 2, at = Math.round(w / 2) - 7;
+  const ghosts = fx.kind === 'ghost' ? art.run.map((f) => fx.colors.map((c) => tint(f, c))) : [];
+  return (frame, tick) => {
+    g.clearRect(0, 0, w, h);
+    // A hop every so often, for the dust to rise from.
+    const hop = fx.kind === 'dust' ? tick % 12 : 99, lift = hop < 6 ? Math.round(Math.sin((hop / 6) * Math.PI) * 4) : 0;
+    const pic = hop < 6 ? art.jump : art.run[frame]!;
+    if (fx.kind === 'steps') {
+      g.fillStyle = fx.colors[0]!;
+      for (let k = 0; k < 5; k++) {
+        const x = at + 2 - ((tick * 2 + k * 7) % 35);
+        g.globalAlpha = Math.max(0, 1 - (at + 2 - x) / 35) * 0.9;
+        g.fillRect(x, ground, 3, 1);
+      }
+    }
+    if (fx.kind === 'ghost') for (let k = 3; k >= 1; k--) {
+      g.globalAlpha = 0.15 + (3 - k) * 0.1;
+      g.drawImage(ghosts[(frame + 4 - k) % 4]![(tick + k) % fx.colors.length]!, at - k * 3, ground - 16);
+    }
+    if (fx.kind === 'dust' && hop >= 6) {
+      const t = hop - 6;
+      g.globalAlpha = Math.max(0, 1 - t / 6);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = fx.colors[i % fx.colors.length]!;
+        g.fillRect(at + 6 + (i - 2.5) * (t + 1), ground - Math.round(t * (i % 3) * 0.6) - 1, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
+      }
+    }
+    g.globalAlpha = 1;
+    g.drawImage(pic, at, ground - 16 - lift);
+  };
+}
+
+/** Shows a running effect large, on the worn costume. */
+export function previewEffect(fx: Effect, pal: Costume['pal']): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = 48; canvas.height = 24;
+  const draw = fxDrawer(canvas.getContext('2d')!, pal, fx, 48, 24);
+  let frame = 0, tick = 0;
+  openPreview(canvas, fx.name, fx.text, fx.price ? `${num(fx.price)} 코인` : '기본', () => draw(frame = (frame + 1) % 4, ++tick));
+}
+
+/** The large preview box: a picture redrawn every tenth of a second, its name, text and price. Any press or Esc closes. */
+function openPreview(canvas: HTMLCanvasElement, title: string, about: string, cost: string, step: () => void): void {
+  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = document.createElement('div');
+  box.className = 'costume-zoom';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', `${title} 미리보기`);
+  box.tabIndex = -1;
+  const name = document.createElement('b');
+  name.textContent = title;
+  const text = document.createElement('p');
+  text.textContent = about;
+  const price = document.createElement('p');
+  price.className = 'costume-zoom-price';
+  price.textContent = cost;
+  const hint = document.createElement('p');
+  hint.className = 'title-zoom-hint';
+  hint.textContent = '눌러서 닫기';
+  box.append(canvas, name, text, price, hint);
+  step();
+  const timer = window.setInterval(step, 110);
+  const close = () => { clearInterval(timer); box.remove(); back?.focus({ preventScroll: true }); };
+  box.addEventListener('click', close);
+  box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } });
+  document.body.append(box);
+  box.focus();
 }
 
 /** One loop of the large preview: [pose, frame, how many ticks it holds]. */
@@ -151,30 +286,12 @@ const MOVES: readonly ['run' | 'jump' | 'fall' | 'slide', number, number][] = [
  * name and price. Any press or Esc closes it and gives the focus back.
  */
 export function previewCostume(c: Costume): void {
-  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const box = document.createElement('div');
-  box.className = 'costume-zoom';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-modal', 'true');
-  box.setAttribute('aria-label', `${c.name} 미리보기`);
-  box.tabIndex = -1;
   const canvas = document.createElement('canvas');
   canvas.width = 32; canvas.height = 24;
-  const name = document.createElement('b');
-  name.textContent = c.name;
-  const text = document.createElement('p');
-  text.textContent = `${c.text}${c.sparkle ? ' · 반짝이 효과' : ''}`;
-  const price = document.createElement('p');
-  price.className = 'costume-zoom-price';
-  price.textContent = c.price ? `${num(c.price)} 코인` : '기본 코스튬';
-  const hint = document.createElement('p');
-  hint.className = 'title-zoom-hint';
-  hint.textContent = '눌러서 닫기';
-  box.append(canvas, name, text, price, hint);
   const art = makeSprites(c.pal), g = canvas.getContext('2d')!;
   const sparks: { x: number; y: number; life: number }[] = [];
   let step = 0, held = 0;
-  const draw = () => {
+  openPreview(canvas, c.name, `${c.text}${c.sparkle ? ' · 반짝이 효과' : ''}`, c.price ? `${num(c.price)} 코인` : '기본 코스튬', () => {
     const [pose, frame, hold] = MOVES[step]!;
     const pic = pose === 'run' ? art.run[frame]! : pose === 'slide' ? art.slide[frame]! : art[pose];
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -188,12 +305,5 @@ export function previewCostume(c: Costume): void {
       sparks.splice(0, sparks.length, ...sparks.filter((s) => s.life > 0));
     }
     if (++held >= hold) { held = 0; step = (step + 1) % MOVES.length; }
-  };
-  draw();
-  const timer = window.setInterval(draw, 110);
-  const close = () => { clearInterval(timer); box.remove(); back?.focus({ preventScroll: true }); };
-  box.addEventListener('click', close);
-  box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } });
-  document.body.append(box);
-  box.focus();
+  });
 }

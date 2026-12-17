@@ -132,6 +132,7 @@ export function connect(url: string): Online {
     notifications: () => client.query(api.notifications.list, {}),
     readNotifications: async () => { await write(() => client.mutation(api.notifications.markRead, {})); },
     standings: () => client.query(api.achievements.standings, {}),
+    profile: (nickname) => client.query(api.profiles.of, { nickname }),
     seeRewards: async () => { await write(() => client.mutation(api.rewards.markSeen, {})); },
     checkIn: () => write(() => client.mutation(api.daily.checkIn, {})),
     buy: (id) => write(() => client.mutation(api.shop.buy, { id })),

@@ -48,6 +48,10 @@ pch check dist     # Patch 헤드리스 검사 (로그인 불필요)
 - 하트(3.14.0~): 하트는 그 맵을 한 번이라도 시작한 회원만 누릅니다(`mapPlays`, `maptimes.start`가 기록하며 지우지 않음. 취소는 언제나 가능). 하트가 눌리면 `achievements.awardHearts`가 제작자의 받은 하트(`hearts`: 공유한 맵들의 `likes` 합)와 누른 사람의 보낸 하트(`given`: 지금 하트가 있는 맵 수) 업적을 바로 줍니다. 하트를 취소해도 받은 업적은 그대로입니다. 「하트 순위」는 `maps.leaders({ by: 'hearts' })`(제작자별 하트 합, 누적). 배포 직후 `maps:backfillPlays`(내부 함수)를 한 번 실행해 지난 플레이 기록(`mapTimes`, 하루 안의 `mapRuns`)과 이미 받은 하트의 업적을 채웠습니다.
 - 알림(3.15.0~): `notifications` 표, `convex/notifications.ts`의 `notify()`. 하트(맵마다 안 읽은 한 줄로 모음, 자기 맵 하트는 제외), 하트·명예 도전과제와 칭호(`achievements.give`), 주간 보상(`rewards.payWeek`), 관리자 맵 삭제(`admin.removeMap`)가 남깁니다. 사람마다 최근 50개만 두고, 알림 화면을 열면 모두 읽음 처리합니다.
 - 주간 하트(3.15.0~): `maps.weekHearts`가 이번 주(`weekStart`)에 생긴 `mapLikes`를 맵 주인별로 셉니다(`leaders({by:'heartsWeek'})`). 월요일 정산 때 1~3위가 `HEART_COINS`를 받고, 1위는 `honor-hearts`를 받습니다. 주간 1~3위는 `honor-podium`, 유저맵 1등 수 1~3위는 `honor-hunter`를 받습니다. `achievements.standings`는 아직 못 받은 명예마다 이번 주 현재 순위를 보여 줍니다.
+- 제작자 집계(3.16.0~): `makerStats`(유저맵 1등 수·받은 하트)와 `heartWeeks`(주간 하트)를 `convex/stats.ts`가 그때그때 고칩니다. `maps.refreshHolder`, `like`, 내용 갱신, `takeDown`, 새 공유가 고치는 곳입니다. 순위·명예 진행도는 이 표만 읽습니다. 공유 맵 수는 `achievementCounts`의 `shared-maps` 키에 둡니다. 어긋나면 `maps:rebuildStats`(운영자, 여러 번 돌려도 안전)로 다시 셉니다.
+- 알림 추가(3.16.0~): 유저맵 1등을 뺏기면 이전 1등에게(`first`), 관리자가 신고된 맵을 내리면 신고자들에게(`report`) 알림이 갑니다. 매일 04:30(KST) `notifications.prune`이 읽은 지 30일 지난 알림을 지웁니다.
+- 상점 확장(3.16.0~): `EFFECTS`(달리기 효과)와 `DECOS`(이름 꾸미기)는 `src/shop.ts`에 있고, 산 것은 코스튬과 같은 `owned`에, 착용은 `users.effect`/`users.deco`에 둡니다. `shopItem(id)`가 셋을 한데 찾습니다. 효과는 `Renderer.drawEffect`가 고정 크기 풀(자국 40개, 잔상 4개)로 그리며 매 프레임 새로 만드는 것이 없고, 낮은 품질에서는 그리지 않습니다.
+- 프로필(3.16.0~): `profiles.of({nickname})`는 누구나 볼 수 있고, 정지된 계정과 없는 이름은 null입니다. 화면은 `src/online/profileview.ts`이고, 순위표·맵 기록의 이름과 맵 카드의 제작자 칩(`data-nick`)을 누르면 열립니다.
 - 내 맵 통계(`maps.mine`): 내 맵 탭의 공유한 맵 카드에 이번 주 플레이 수·좋아요·1등을 한 줄로 보여 줍니다.
 - 정리(3.13.0): 완주 없이 공개하던 옛 `maps.publish`/`update`를 지웠습니다. 쓰이지 않던 `maps.attempts`는 운영 DB에 값이 없음을 확인하고 스키마에서 뺐습니다. 공유 카드 CSS는 `src/style.css`의 「Shared map cards, in one place」 블록 하나에 모았습니다.
 

@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
 
 /** The most a player keeps: older ones go as new ones come. */
 const KEEP = 50;
@@ -51,5 +51,21 @@ export const markRead = mutation({
     if (!me) return null;
     for (const r of await ctx.db.query('notifications').withIndex('by_user_read', (q) => q.eq('userId', me).eq('read', false)).take(KEEP)) await ctx.db.patch(r._id, { read: true });
     return null;
+  },
+});
+
+/** How long a read line is kept. */
+const READ_DAYS = 30;
+
+/** Every day: read lines older than a month go (a player's unread ones stay, and their list never passes KEEP). */
+export const prune = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const cutoff = Date.now() - READ_DAYS * 86_400_000;
+    let n = 0;
+    for (const r of await ctx.db.query('notifications').withIndex('by_creation_time', (q) => q.lt('_creationTime', cutoff)).take(2000))
+      if (r.read && r.at < cutoff) { await ctx.db.delete(r._id); n++; }
+    return n;
   },
 });

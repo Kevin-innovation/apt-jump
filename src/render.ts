@@ -5,8 +5,8 @@ import { missionText } from './missions';
 import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, MAX_BOOST, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
 import { districtAt, eventEnd, GEAR_MAX, LAP_EVENT_NAMES, LAP_LENGTH, type District, type DistrictKind, type LapEvent } from './progression';
 import { Rng } from './rng';
-import { makeSprites, type Sprites } from './sprites';
-import { costumeById } from './shop';
+import { makeSprites, tint, type Sprites } from './sprites';
+import { costumeById, effectById, type Effect } from './shop';
 import { ROAD_DEPTH, type Roof } from './world';
 import { roadCars } from './traffic';
 
@@ -114,6 +114,21 @@ export class Renderer {
   private broken = new Set<number>();
   /** Sparkles that follow a costume that has them. */
   private sparkle: string | undefined;
+  /**
+   * The running effect bought in the shop, drawn from pools made once (steps and dust share one, afterimages have
+   * their own), so it never makes the frame allocate; at low quality it isn't drawn at all.
+   */
+  private effect: Effect = effectById(null);
+  private fxMarks = Array.from({ length: 40 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, color: '', size: 1 }));
+  private markAt = 0;
+  private lastStep = 0;
+  private wasGround = true;
+  private shadows = Array.from({ length: 4 }, () => ({ pic: null as HTMLCanvasElement | null, x: 0, y: 0, w: 0, h: 0, color: 0 }));
+  private shadowAt = 0;
+  private shadowClock = 0;
+  private shadowColor = 0;
+  /** Each picture of the runner in each of the afterimage's colours. */
+  private ghosts = new Map<HTMLCanvasElement, HTMLCanvasElement[]>();
   /** Wires of a hook that pulled the runner up, shown for a moment. */
   private wires: { x: number; y: number; tx: number; ty: number; life: number }[] = [];
   /** The dark of a blackout, with holes for the runner's light and the coins. */
@@ -130,6 +145,72 @@ export class Renderer {
     const c = costumeById(id);
     this.sprites = makeSprites(c.pal);
     this.sparkle = c.sparkle;
+    this.makeGhosts();
+  }
+
+  /** Puts on a running effect; an unknown id is none. */
+  setEffect(id: string | null): void {
+    this.effect = effectById(id);
+    this.makeGhosts();
+    this.clearEffect();
+  }
+
+  private makeGhosts(): void {
+    this.ghosts.clear();
+    if (this.effect.kind !== 'ghost') return;
+    const s = this.sprites;
+    for (const pic of [...s.run, s.jump, s.fall, ...s.slide]) this.ghosts.set(pic, this.effect.colors.map((c) => tint(pic, c)));
+  }
+
+  private clearEffect(): void {
+    for (const m of this.fxMarks) m.life = 0;
+    for (const s of this.shadows) s.pic = null;
+  }
+
+  private mark(x: number, y: number, vx: number, vy: number, life: number, color: string, size: number): void {
+    const m = this.fxMarks[this.markAt]!;
+    this.markAt = (this.markAt + 1) % this.fxMarks.length;
+    m.x = x; m.y = y; m.vx = vx; m.vy = vy; m.life = life; m.max = life; m.color = color; m.size = size;
+  }
+
+  /** The effect for this frame: what it leaves behind, then the afterimages, both under the runner. */
+  private drawEffect(p: Game['player'], pic: HTMLCanvasElement, px: number, py: number, w: number, h: number, cx: number, cy: number, dt: number, moving: boolean): void {
+    const g = this.g, fx = this.effect, colors = fx.colors;
+    if (fx.kind === 'steps') {
+      if (!p.ground || p.slide > 0) this.lastStep = p.x;
+      else if (moving && p.x - this.lastStep >= 9) { this.lastStep = p.x; this.mark(p.x + 3, p.y, 0, 0, 1.4, colors[0]!, 2); }
+    } else if (fx.kind === 'dust' && p.ground && !this.wasGround) {
+      for (let i = 0; i < 8; i++) this.mark(p.x + 4, p.y - 1, (i - 3.5) * 14, -8 - (i % 3) * 10, 0.45 + (i % 3) * 0.1, colors[i % colors.length]!, i % 2 ? 1 : 2);
+    }
+    this.wasGround = !!p.ground;
+    if (fx.kind === 'ghost') {
+      this.shadowClock += dt;
+      if (moving && this.shadowClock >= 0.05) {
+        this.shadowClock = 0;
+        const s = this.shadows[this.shadowAt]!;
+        this.shadowAt = (this.shadowAt + 1) % this.shadows.length;
+        s.pic = pic; s.x = px + cx; s.y = py + cy; s.w = w; s.h = h; s.color = this.shadowColor = (this.shadowColor + 1) % colors.length;
+      }
+      // Oldest first and faintest.
+      for (let k = 0; k < this.shadows.length; k++) {
+        const s = this.shadows[(this.shadowAt + k) % this.shadows.length]!;
+        const tinted = s.pic && this.ghosts.get(s.pic);
+        if (!tinted) continue;
+        g.globalAlpha = 0.12 + k * 0.07;
+        g.drawImage(tinted[s.color % tinted.length]!, Math.round(s.x - cx), Math.round(s.y - cy), s.w, s.h);
+      }
+      g.globalAlpha = 1;
+      return;
+    }
+    for (const m of this.fxMarks) {
+      if (m.life <= 0) continue;
+      m.life -= dt;
+      m.x += m.vx * dt; m.y += m.vy * dt; m.vy += 60 * dt;
+      g.globalAlpha = Math.max(0, m.life / m.max) * 0.85;
+      g.fillStyle = m.color;
+      g.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), fx.kind === 'steps' ? 3 : m.size, fx.kind === 'steps' ? 1 : m.size);
+    }
+    g.globalAlpha = 1;
   }
 
   /** Whole-number pixel scale, so every art pixel is the same size on screen. */
@@ -162,6 +243,7 @@ export class Renderer {
   }
 
   reset(): void {
+    this.clearEffect();
     this.particles = [];
     this.popups = [];
     this.trail = [];
@@ -1090,6 +1172,12 @@ export class Renderer {
     const w = low ? s.width : Math.round(14 * (1 + this.squash * 1.5)), h = low ? s.height : Math.round(16 * (1 - this.squash * 1.5));
     const px = Math.round(p.x - cx) - (low ? 5 : 2 + Math.round((w - 14) / 2)), py = Math.round(p.y - cy - h + 1);
     if (p.ground) { g.fillStyle = 'rgba(10,6,30,.35)'; g.fillRect(px + 1, Math.round(p.y - cy), low ? w - 2 : 12, 1); }
+    if (this.effect.kind !== 'none' && this.quality !== 'low') {
+      const was = g.globalAlpha;
+      g.globalAlpha = 1;
+      this.drawEffect(p, s, px, py, w, h, cx, cy, dt, moving);
+      g.globalAlpha = was;
+    }
     g.drawImage(s, px, py, w, h);
     if (this.sparkle && moving && this.quality !== 'low' && Math.random() < 0.35)
       this.particles.push({ x: p.x + Math.random() * 10, y: p.y - Math.random() * 16, vx: -40 - Math.random() * 40, vy: -10 + Math.random() * 20, life: 0, max: 0.5, color: this.sparkle, size: Math.random() < 0.5 ? 2 : 1, g: 0 });

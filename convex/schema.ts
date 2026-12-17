@@ -13,6 +13,8 @@ export default defineSchema({
     // The shop: coins from verified weekly runs (balance and all ever earned), costumes bought and the one worn.
     coins: v.optional(v.number()), coinsEarned: v.optional(v.number()),
     owned: v.optional(v.array(v.string())), costume: v.optional(v.string()),
+    // 3.16.0: the running effect and the name decoration worn (both bought in the shop, ids in `owned`).
+    effect: v.optional(v.string()), deco: v.optional(v.string()),
     // The welcome coins were paid; the earned achievement shown as a badge by the title.
     welcomed: v.optional(v.boolean()), badge: v.optional(v.string()),
     // Attendance: the last day (in Korea) checked in, and how many days in a row up to it.
@@ -60,6 +62,11 @@ export default defineSchema({
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
   // What happened for a player while they were away: hearts on their maps, goals and titles given by the server,
   // a week's rewards, a map taken down. `key` gathers repeats (hearts on one map) into one unread line.
+  // What the makers' boards go by, kept as it changes (convex/stats.ts).
+  makerStats: defineTable({ userId: v.id('users'), firsts: v.number(), hearts: v.number() })
+    .index('by_user', ['userId']).index('by_firsts', ['firsts']).index('by_hearts', ['hearts']),
+  heartWeeks: defineTable({ week: v.string(), userId: v.id('users'), hearts: v.number() })
+    .index('by_week_user', ['week', 'userId']).index('by_week_hearts', ['week', 'hearts']),
   notifications: defineTable({
     userId: v.id('users'), kind: v.string(), text: v.string(), at: v.number(), read: v.boolean(),
     key: v.optional(v.string()), count: v.optional(v.number()),
