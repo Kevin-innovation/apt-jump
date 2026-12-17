@@ -1,6 +1,6 @@
 import { track } from '@vercel/analytics';
 import { Pager } from '../pager';
-import { COSTUMES, costumeById, DECOS, DEFAULT_COSTUME, DEFAULT_DECO, DEFAULT_EFFECT, EFFECTS, type Costume, type Effect, type ShopKind } from '../shop';
+import { COSTUMES, costumeById, decoById, DECOS, DEFAULT_COSTUME, DEFAULT_DECO, DEFAULT_EFFECT, EFFECTS, type Costume, type Effect, type ShopKind } from '../shop';
 import { makeSprites, tint } from '../sprites';
 import { errorText, type Online, type ShopState } from './types';
 
@@ -102,7 +102,8 @@ export class ShopView {
     if (this.tab === 'deco') {
       // A line of the board as it would look, the player's own name on it.
       const row = document.createElement('div');
-      row.className = `shop-deco rank ${decoClass(c.id)}`;
+      row.className = 'shop-deco rank';
+      applyDeco(row, c.id);
       row.setAttribute('aria-hidden', 'true');
       const place = document.createElement('span');
       place.className = 'rank-place';
@@ -193,9 +194,18 @@ export class ShopView {
   }
 }
 
-/** The class a name decoration puts on its line and name (none for the plain one). */
-export function decoClass(id: string | null | undefined): string {
-  return id && id !== DEFAULT_DECO && DECOS.some((d) => d.id === id) ? `deco-${id}` : '';
+/**
+ * Puts a name decoration on a board line (its name and frame) or a name of its own (`.deco-name`): classes for what it
+ * has, its colours as variables. Nothing for the plain one or an unknown id.
+ */
+export function applyDeco(e: HTMLElement, id: string | null | undefined): void {
+  const d = decoById(id);
+  if (d.id === DEFAULT_DECO) return;
+  e.classList.add('deco');
+  if (d.color) e.style.setProperty('--deco-color', d.color);
+  if (d.glow) e.classList.add('deco-glow');
+  if (d.grad) { e.classList.add('deco-grad'); e.style.setProperty('--deco-grad', d.grad); }
+  if (d.frame) { e.classList.add('deco-frame'); e.style.setProperty('--deco-f1', d.frame[0]); e.style.setProperty('--deco-f2', d.frame[1]); }
 }
 
 /**
@@ -203,32 +213,34 @@ export function decoClass(id: string | null | undefined): string {
  * on each landing of a hop, or afterimages trailing. Returns the frame's drawing; all it needs is made here, once.
  */
 export function fxDrawer(g: CanvasRenderingContext2D, pal: Costume['pal'], fx: Effect, w: number, h: number): (frame: number, tick: number) => void {
-  const art = makeSprites(pal), ground = h - 2, at = Math.round(w / 2) - 7;
-  const ghosts = fx.kind === 'ghost' ? art.run.map((f) => fx.colors.map((c) => tint(f, c))) : [];
+  const art = makeSprites(pal), ground = h - 2, at = Math.round(w / 2) - 7, colors = fx.colors;
+  const ghosts = fx.kind === 'ghost' ? art.run.map((f) => colors.map((c) => tint(f, c))) : [];
+  // The bits on the little stage; the world goes by to the left two pixels a tick.
+  const bits: { x: number; y: number; vx: number; vy: number; grav: number; life: number; max: number; color: string; w: number; h: number }[] = [];
+  const add = (x: number, y: number, vx: number, vy: number, grav: number, life: number, color: string, bw: number, bh: number) =>
+    bits.push({ x, y, vx, vy, grav, life, max: life, color, w: bw, h: bh });
   return (frame, tick) => {
     g.clearRect(0, 0, w, h);
     // A hop every so often, for the dust to rise from.
     const hop = fx.kind === 'dust' ? tick % 12 : 99, lift = hop < 6 ? Math.round(Math.sin((hop / 6) * Math.PI) * 4) : 0;
     const pic = hop < 6 ? art.jump : art.run[frame]!;
-    if (fx.kind === 'steps') {
-      g.fillStyle = fx.colors[0]!;
-      for (let k = 0; k < 5; k++) {
-        const x = at + 2 - ((tick * 2 + k * 7) % 35);
-        g.globalAlpha = Math.max(0, 1 - (at + 2 - x) / 35) * 0.9;
-        g.fillRect(x, ground, 3, 1);
-      }
+    const color = () => colors[tick % colors.length]!;
+    if (fx.kind === 'steps' && tick % 3 === 0) add(at + 3, ground, 0, 0, 0, 14, colors[0]!, 3, 1);
+    if (fx.kind === 'dust' && hop === 6) for (let i = 0; i < 6; i++) add(at + 6, ground - 1, (i - 2.5) * 0.7, -0.4 - (i % 3) * 0.3, 0.15, 6, colors[i % colors.length]!, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
+    if (fx.kind === 'lines') add(at, ground - 3 - Math.floor(Math.random() * 11), 0, 0, 0, 3, color(), 5, 1);
+    if (fx.kind === 'confetti') add(at + 2, ground - 12, -0.5 + Math.random(), -1.2, 0.25, 8, color(), Math.random() < 0.5 ? 2 : 1, 1);
+    if (fx.kind === 'float' && tick % 2 === 0) add(at + 3 + Math.random() * 8, ground - 8, -0.2 + Math.random() * 0.4, -0.8, -0.02, 11, color(), 2, 2);
+    for (const b of bits) {
+      b.x += b.vx - 2; b.y += b.vy; b.vy += b.grav; b.life--;
+      if (b.life <= 0) continue;
+      g.globalAlpha = Math.max(0, b.life / b.max) * 0.9;
+      g.fillStyle = b.color;
+      g.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
     }
+    bits.splice(0, bits.length, ...bits.filter((b) => b.life > 0 && b.x > -8));
     if (fx.kind === 'ghost') for (let k = 3; k >= 1; k--) {
       g.globalAlpha = 0.15 + (3 - k) * 0.1;
-      g.drawImage(ghosts[(frame + 4 - k) % 4]![(tick + k) % fx.colors.length]!, at - k * 3, ground - 16);
-    }
-    if (fx.kind === 'dust' && hop >= 6) {
-      const t = hop - 6;
-      g.globalAlpha = Math.max(0, 1 - t / 6);
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle = fx.colors[i % fx.colors.length]!;
-        g.fillRect(at + 6 + (i - 2.5) * (t + 1), ground - Math.round(t * (i % 3) * 0.6) - 1, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
-      }
+      g.drawImage(ghosts[(frame + 4 - k) % 4]![(tick + k) % colors.length]!, at - k * 3, ground - 16);
     }
     g.globalAlpha = 1;
     g.drawImage(pic, at, ground - 16 - lift);

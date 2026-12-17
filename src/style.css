@@ -1019,15 +1019,12 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .shop-card .shop-deco { box-sizing: border-box; width: 100%; min-height: 48px; margin: 16px 0; display: grid; grid-template-columns: 2em minmax(0, 1fr) 0; align-items: center; padding: 6px 10px; background: #221a44; border: 2px solid #3a2c6a; font-size: .95em; text-align: left; }
 .shop-card .shop-deco { color: #fff6e0; }
 
-/* Name decorations (3.16.0), on board lines (.rank), the shop's sample and a profile's name (.deco-name). */
-:is(.deco-nm-gold, .deco-nm-frame-gold) :is(.rank-nick, .deco-name), :is(.deco-nm-gold, .deco-nm-frame-gold).deco-name { color: #ffd85a; text-shadow: 0 0 6px #ffd85a55; }
-.deco-nm-mint .rank-nick, .deco-nm-mint.deco-name { color: #7dffd6; }
-.deco-nm-sakura .rank-nick, .deco-nm-sakura.deco-name { color: #ffb7d5; }
-.deco-nm-frame-neon .rank-nick, .deco-nm-frame-neon.deco-name { color: #7dfff0; text-shadow: 0 0 6px #7dfff088; }
-.deco-nm-rainbow .rank-nick, .deco-nm-rainbow.deco-name { color: #ffd85a; background: linear-gradient(90deg, #ff5a6e, #ff9a3c, #ffd85a, #7dffb0, #7dfff0, #7fb8ff, #c9a6ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.rank.deco-nm-frame-gold { box-shadow: inset 0 0 0 2px #ffd85a, inset 0 0 10px #ffd85a33; }
-.rank.deco-nm-frame-neon { box-shadow: inset 0 0 0 2px #7dfff0, inset 0 0 12px #7dfff055; }
-.rank.deco-nm-rainbow { box-shadow: inset 2px 0 #ff5a6e, inset -2px 0 #c9a6ff, inset 0 2px #ffd85a, inset 0 -2px #7dfff0; }
+/* Name decorations (3.16.0), on board lines (.rank), the shop's sample and a profile's name (.deco-name): the colours
+   come in as variables from the catalog (applyDeco). */
+.deco .rank-nick, .deco.deco-name { color: var(--deco-color, inherit); }
+.deco-glow .rank-nick, .deco-glow.deco-name { text-shadow: 0 0 6px var(--deco-color); }
+.deco-grad .rank-nick, .deco-grad.deco-name { background: var(--deco-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
+.rank.deco-frame { box-shadow: inset 2px 0 var(--deco-f1), inset 0 2px var(--deco-f1), inset -2px 0 var(--deco-f2), inset 0 -2px var(--deco-f2), inset 0 0 10px color-mix(in srgb, var(--deco-f1) 25%, transparent); }
 /* A name that opens its player's profile. */
 .nick-link { cursor: pointer; }
 .nick-link:hover { text-decoration: underline; text-underline-offset: 3px; }

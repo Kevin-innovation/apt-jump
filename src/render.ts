@@ -119,7 +119,10 @@ export class Renderer {
    * their own), so it never makes the frame allocate; at low quality it isn't drawn at all.
    */
   private effect: Effect = effectById(null);
-  private fxMarks = Array.from({ length: 40 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, color: '', size: 1 }));
+  private fxMarks = Array.from({ length: 48 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, grav: 0, life: 0, max: 1, color: '', w: 1, h: 1 }));
+  /** Time since the last bit thrown off (streaks, confetti, rising bits), and which colour is next. */
+  private fxClock = 0;
+  private fxColor = 0;
   private markAt = 0;
   private lastStep = 0;
   private wasGround = true;
@@ -167,20 +170,38 @@ export class Renderer {
     for (const s of this.shadows) s.pic = null;
   }
 
-  private mark(x: number, y: number, vx: number, vy: number, life: number, color: string, size: number): void {
+  private mark(x: number, y: number, vx: number, vy: number, grav: number, life: number, color: string, w: number, h: number): void {
     const m = this.fxMarks[this.markAt]!;
     this.markAt = (this.markAt + 1) % this.fxMarks.length;
-    m.x = x; m.y = y; m.vx = vx; m.vy = vy; m.life = life; m.max = life; m.color = color; m.size = size;
+    m.x = x; m.y = y; m.vx = vx; m.vy = vy; m.grav = grav; m.life = life; m.max = life; m.color = color; m.w = w; m.h = h;
+  }
+
+  /** The next of the effect's colours, round and round. */
+  private nextColor(): string {
+    const c = this.effect.colors;
+    this.fxColor = (this.fxColor + 1) % c.length;
+    return c[this.fxColor]!;
   }
 
   /** The effect for this frame: what it leaves behind, then the afterimages, both under the runner. */
   private drawEffect(p: Game['player'], pic: HTMLCanvasElement, px: number, py: number, w: number, h: number, cx: number, cy: number, dt: number, moving: boolean): void {
     const g = this.g, fx = this.effect, colors = fx.colors;
+    this.fxClock += dt;
     if (fx.kind === 'steps') {
       if (!p.ground || p.slide > 0) this.lastStep = p.x;
-      else if (moving && p.x - this.lastStep >= 9) { this.lastStep = p.x; this.mark(p.x + 3, p.y, 0, 0, 1.4, colors[0]!, 2); }
+      else if (moving && p.x - this.lastStep >= 9) { this.lastStep = p.x; this.mark(p.x + 3, p.y, 0, 0, 0, 1.4, colors[0]!, 3, 1); }
     } else if (fx.kind === 'dust' && p.ground && !this.wasGround) {
-      for (let i = 0; i < 8; i++) this.mark(p.x + 4, p.y - 1, (i - 3.5) * 14, -8 - (i % 3) * 10, 0.45 + (i % 3) * 0.1, colors[i % colors.length]!, i % 2 ? 1 : 2);
+      for (let i = 0; i < 8; i++) this.mark(p.x + 4, p.y - 1, (i - 3.5) * 14, -8 - (i % 3) * 10, 60, 0.45 + (i % 3) * 0.1, colors[i % colors.length]!, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
+    } else if (fx.kind === 'lines' && moving && this.fxClock >= 0.03) {
+      // Streaks left in the air where the runner was: they stay put as the runner goes on.
+      this.fxClock = 0;
+      this.mark(p.x - 2, p.y - 3 - Math.floor(Math.random() * 11), 0, 0, 0, 0.22, this.nextColor(), 6, 1);
+    } else if (fx.kind === 'confetti' && moving && this.fxClock >= 0.05) {
+      this.fxClock = 0;
+      this.mark(p.x + 2, p.y - 12, -20 + Math.random() * 40, -30 - Math.random() * 20, 90, 0.8, this.nextColor(), Math.random() < 0.5 ? 2 : 1, 1);
+    } else if (fx.kind === 'float' && moving && this.fxClock >= 0.12) {
+      this.fxClock = 0;
+      this.mark(p.x + Math.random() * 8, p.y - 8 - Math.random() * 6, -5 + Math.random() * 10, -18, -4, 1.1, this.nextColor(), 2, 2);
     }
     this.wasGround = !!p.ground;
     if (fx.kind === 'ghost') {
@@ -205,10 +226,10 @@ export class Renderer {
     for (const m of this.fxMarks) {
       if (m.life <= 0) continue;
       m.life -= dt;
-      m.x += m.vx * dt; m.y += m.vy * dt; m.vy += 60 * dt;
+      m.x += m.vx * dt; m.y += m.vy * dt; m.vy += m.grav * dt;
       g.globalAlpha = Math.max(0, m.life / m.max) * 0.85;
       g.fillStyle = m.color;
-      g.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), fx.kind === 'steps' ? 3 : m.size, fx.kind === 'steps' ? 1 : m.size);
+      g.fillRect(Math.round(m.x - cx), Math.round(m.y - cy), m.w, m.h);
     }
     g.globalAlpha = 1;
   }

@@ -77,32 +77,68 @@ export const COSTUMES: readonly Costume[] = [
 export const costumeById = (id: string | null | undefined): Costume =>
   COSTUMES.find((c) => c.id === id) ?? COSTUMES[0]!;
 
-/** 3.16.0: what follows the runner, apart from the costume. One is worn at a time; `none` is the default. */
-export type EffectKind = 'none' | 'steps' | 'dust' | 'ghost';
+/**
+ * 3.16.0: what follows the runner, apart from the costume. One is worn at a time; `none` is the default. Twenty, four
+ * to a price step, so every page of the shop is full.
+ *   steps: marks left on the roof · dust: a burst on each landing · ghost: afterimages · lines: streaks of speed ·
+ *   confetti: bits thrown up behind that fall · float: bits that rise and fade
+ */
+export type EffectKind = 'none' | 'steps' | 'dust' | 'ghost' | 'lines' | 'confetti' | 'float';
 export interface Effect { id: string; name: string; text: string; price: number; kind: EffectKind; colors: readonly string[] }
 export const DEFAULT_EFFECT = 'fx-none';
+const RAINBOW = ['#ff5a6e', '#ff9a3c', '#ffd85a', '#7dffb0', '#7dfff0', '#7fb8ff', '#c9a6ff'];
 export const EFFECTS: readonly Effect[] = [
   { id: 'fx-none', name: '효과 없음', text: '흔적 없이 깔끔하게 달려요', price: 0, kind: 'none', colors: [] },
-  { id: 'fx-steps', name: '발자국', text: '옥상에 하얀 발자국이 찍혀요', price: 8000, kind: 'steps', colors: ['#fff6e0'] },
-  { id: 'fx-dust', name: '착지 먼지', text: '내려앉을 때마다 먼지가 피어올라요', price: 12000, kind: 'dust', colors: ['#d8c8b0', '#a8987e'] },
-  { id: 'fx-neon-steps', name: '네온 발자국', text: '청록빛으로 빛나는 발자국', price: 20000, kind: 'steps', colors: ['#7dfff0'] },
-  { id: 'fx-ghost', name: '보랏빛 잔상', text: '뒤로 잔상이 따라와요', price: 30000, kind: 'ghost', colors: ['#b98aff'] },
-  { id: 'fx-stardust', name: '별가루 착지', text: '착지할 때 금빛 별가루가 튀어요', price: 45000, kind: 'dust', colors: ['#ffd85a', '#fff6c8'] },
-  { id: 'fx-rainbow', name: '무지개 잔상', text: '일곱 빛깔 잔상이 따라와요', price: 90000, kind: 'ghost', colors: ['#ff5a6e', '#ff9a3c', '#ffd85a', '#7dffb0', '#7dfff0', '#7fb8ff', '#c9a6ff'] },
+  { id: 'fx-steps', name: '발자국', text: '옥상에 하얀 발자국이 찍혀요', price: 5000, kind: 'steps', colors: ['#fff6e0'] },
+  { id: 'fx-wind', name: '바람 줄기', text: '뒤로 하얀 바람이 갈라져요', price: 5000, kind: 'lines', colors: ['#e8f4ff'] },
+  { id: 'fx-dust', name: '착지 먼지', text: '내려앉을 때마다 먼지가 피어올라요', price: 5000, kind: 'dust', colors: ['#d8c8b0', '#a8987e'] },
+  { id: 'fx-bubbles', name: '비눗방울', text: '동글동글 방울이 떠올라요', price: 10000, kind: 'float', colors: ['#bff6ff', '#e8fbff'] },
+  { id: 'fx-neon-steps', name: '네온 발자국', text: '청록빛으로 빛나는 발자국', price: 10000, kind: 'steps', colors: ['#7dfff0'] },
+  { id: 'fx-leaves', name: '낙엽', text: '주황 낙엽이 흩날려요', price: 10000, kind: 'confetti', colors: ['#ff9a3c', '#c96a1f', '#ffd85a'] },
+  { id: 'fx-snow', name: '눈송이', text: '하얀 눈송이가 흩날려요', price: 10000, kind: 'confetti', colors: ['#ffffff', '#d8ecff'] },
+  { id: 'fx-ghost', name: '보랏빛 잔상', text: '뒤로 보랏빛 잔상이 따라와요', price: 25000, kind: 'ghost', colors: ['#b98aff'] },
+  { id: 'fx-sakura', name: '벚꽃잎', text: '분홍 꽃잎이 흩날려요', price: 25000, kind: 'confetti', colors: ['#ffb7d5', '#ffd1e6', '#e07aa8'] },
+  { id: 'fx-fire', name: '불꽃 질주', text: '붉은 불꽃 줄기가 남아요', price: 25000, kind: 'lines', colors: ['#ff5a3c', '#ff9a3c', '#ffd85a'] },
+  { id: 'fx-stardust', name: '별가루 착지', text: '착지할 때 금빛 별가루가 튀어요', price: 25000, kind: 'dust', colors: ['#ffd85a', '#fff6c8'] },
+  { id: 'fx-heart-steps', name: '하트 발자국', text: '분홍빛 발자국이 콩콩 찍혀요', price: 50000, kind: 'steps', colors: ['#ff8aa8'] },
+  { id: 'fx-notes', name: '음표 방울', text: '노랑·청록 음표가 둥실 떠올라요', price: 50000, kind: 'float', colors: ['#ffd85a', '#7dfff0'] },
+  { id: 'fx-mint-ghost', name: '민트 잔상', text: '시원한 민트빛 잔상', price: 50000, kind: 'ghost', colors: ['#7dffd6'] },
+  { id: 'fx-confetti', name: '축하 꽃가루', text: '알록달록 꽃가루가 터져 나와요', price: 50000, kind: 'confetti', colors: RAINBOW },
+  { id: 'fx-neon-dash', name: '네온 질주', text: '청록·분홍 네온 줄기가 갈라져요', price: 100000, kind: 'lines', colors: ['#7dfff0', '#ff7ad9'] },
+  { id: 'fx-gold-ghost', name: '황금 잔상', text: '금빛 잔상이 길게 따라와요', price: 100000, kind: 'ghost', colors: ['#ffd85a', '#ffb347'] },
+  { id: 'fx-galaxy', name: '은하수', text: '보랏빛 별이 반짝이며 떠올라요', price: 150000, kind: 'float', colors: ['#c9a6ff', '#ffffff', '#7fb8ff'] },
+  { id: 'fx-rainbow', name: '무지개 잔상', text: '일곱 빛깔 잔상이 따라와요', price: 200000, kind: 'ghost', colors: RAINBOW },
 ];
 export const effectById = (id: string | null | undefined): Effect => EFFECTS.find((e) => e.id === id) ?? EFFECTS[0]!;
 
-/** 3.16.0: how the player's name looks on the boards and their profile: its colour, and a frame round their row. */
-export interface Deco { id: string; name: string; text: string; price: number }
+/**
+ * 3.16.0: how the player's name looks on the boards, the shop and their profile: a colour, a glow, a gradient in
+ * place of a colour, and a frame of two colours round their board line. Twenty, four to a price step.
+ */
+export interface Deco { id: string; name: string; text: string; price: number; color?: string; glow?: boolean; grad?: string; frame?: readonly [string, string] }
 export const DEFAULT_DECO = 'nm-none';
+const grad = (...c: string[]) => `linear-gradient(90deg, ${c.join(', ')})`;
 export const DECOS: readonly Deco[] = [
   { id: 'nm-none', name: '기본 이름', text: '꾸밈 없는 이름', price: 0 },
-  { id: 'nm-gold', name: '금빛 이름', text: '이름이 금색으로 빛나요', price: 10000 },
-  { id: 'nm-mint', name: '민트 이름', text: '이름이 시원한 민트색이 돼요', price: 10000 },
-  { id: 'nm-sakura', name: '벚꽃 이름', text: '이름이 분홍 벚꽃색이 돼요', price: 10000 },
-  { id: 'nm-frame-gold', name: '금테 두르기', text: '금빛 이름에 순위 줄까지 금테', price: 50000 },
-  { id: 'nm-frame-neon', name: '네온 테', text: '청록 이름에 순위 줄이 네온으로 빛나요', price: 50000 },
-  { id: 'nm-rainbow', name: '무지개 이름', text: '이름이 일곱 빛깔로 물들고 줄에 무지개 테', price: 100000 },
+  { id: 'nm-sky', name: '하늘 이름', text: '이름이 맑은 하늘색이 돼요', price: 5000, color: '#8fd3ff' },
+  { id: 'nm-mint', name: '민트 이름', text: '이름이 시원한 민트색이 돼요', price: 5000, color: '#7dffd6' },
+  { id: 'nm-sakura', name: '벚꽃 이름', text: '이름이 분홍 벚꽃색이 돼요', price: 5000, color: '#ffb7d5' },
+  { id: 'nm-gold', name: '금빛 이름', text: '이름이 금색이 돼요', price: 10000, color: '#ffd85a' },
+  { id: 'nm-lime', name: '라임 이름', text: '이름이 상큼한 라임색이 돼요', price: 10000, color: '#c6ff6a' },
+  { id: 'nm-coral', name: '산호 이름', text: '이름이 따뜻한 산호색이 돼요', price: 10000, color: '#ff8f7a' },
+  { id: 'nm-lavender', name: '라벤더 이름', text: '이름이 은은한 라벤더색이 돼요', price: 10000, color: '#c9a6ff' },
+  { id: 'nm-glow-cyan', name: '빛나는 청록', text: '청록 이름이 은은하게 빛나요', price: 20000, color: '#7dfff0', glow: true },
+  { id: 'nm-glow-pink', name: '빛나는 분홍', text: '분홍 이름이 은은하게 빛나요', price: 20000, color: '#ff7ad9', glow: true },
+  { id: 'nm-glow-gold', name: '빛나는 금빛', text: '금빛 이름이 은은하게 빛나요', price: 20000, color: '#ffd85a', glow: true },
+  { id: 'nm-glow-white', name: '빛나는 흰빛', text: '흰 이름이 환하게 빛나요', price: 20000, color: '#ffffff', glow: true },
+  { id: 'nm-frame-silver', name: '은테 두르기', text: '은빛 이름에 순위 줄까지 은테', price: 40000, color: '#e6e9f2', frame: ['#c9cfdc', '#8a93a8'] },
+  { id: 'nm-frame-gold', name: '금테 두르기', text: '금빛 이름에 순위 줄까지 금테', price: 40000, color: '#ffd85a', glow: true, frame: ['#ffd85a', '#c9962a'] },
+  { id: 'nm-frame-neon', name: '네온 테', text: '청록 이름에 순위 줄이 네온으로 빛나요', price: 40000, color: '#7dfff0', glow: true, frame: ['#7dfff0', '#3fa6c0'] },
+  { id: 'nm-frame-heart', name: '하트 테', text: '분홍 이름에 순위 줄이 하트빛', price: 40000, color: '#ffb3c8', glow: true, frame: ['#ff8aa8', '#c9466e'] },
+  { id: 'nm-sunset', name: '노을 이름', text: '주황에서 분홍으로 물드는 이름', price: 80000, grad: grad('#ffd85a', '#ff9a3c', '#ff5a8a'), frame: ['#ff9a3c', '#ff5a8a'] },
+  { id: 'nm-ocean', name: '바다 이름', text: '청록에서 파랑으로 물드는 이름', price: 80000, grad: grad('#7dfff0', '#5ab8ff', '#7a7aff'), frame: ['#7dfff0', '#5a7aff'] },
+  { id: 'nm-aurora', name: '오로라 이름', text: '초록과 보라로 일렁이는 이름과 테', price: 120000, grad: grad('#7dffb0', '#5ad8c8', '#c9a6ff'), frame: ['#7dffb0', '#c9a6ff'] },
+  { id: 'nm-rainbow', name: '무지개 이름', text: '일곱 빛깔 이름과 무지개 테', price: 150000, grad: grad(...RAINBOW), frame: ['#ff5a6e', '#7dfff0'] },
 ];
 export const decoById = (id: string | null | undefined): Deco => DECOS.find((d) => d.id === id) ?? DECOS[0]!;
 

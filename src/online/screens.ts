@@ -12,7 +12,7 @@ import { errorText, type MapOrder, type MapTierName, type MapVersion, type Repor
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 import { ProfileView, runnerPicture } from './profileview';
-import { decoClass } from './shopview';
+import { applyDeco } from './shopview';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const num = (n: number) => n.toLocaleString('ko-KR');
@@ -179,8 +179,7 @@ function markBadge(card: HTMLElement, badge: keyof typeof BADGES | null): void {
 function boardRow(r: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; deco?: string; mine: boolean }, score: string, distance: string, tied: boolean): HTMLElement {
   const row = document.createElement('div');
   row.className = r.mine ? 'rank me' : 'rank';
-  const deco = decoClass(r.deco);
-  if (deco) row.classList.add(deco);
+  applyDeco(row, r.deco);
   if (tied && r.rank === 1) row.classList.add('tied');
   // Gold, silver and bronze for the first three places.
   if (r.rank <= 3) row.dataset.top = String(r.rank);

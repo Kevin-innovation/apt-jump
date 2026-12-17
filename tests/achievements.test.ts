@@ -126,3 +126,17 @@ it('keeps the rarity of every older score goal when higher ones are added', asyn
   expect(before.map(achievementRank)).toEqual(before.map((_, i) => 1 + Math.floor((i * 6) / 11)));
   expect(['score-1000000', 'score-5000000'].map(achievementRank)).toEqual([5, 6]);
 });
+
+describe('shop catalog', () => {
+  it('has effects and name decorations in fours (20 or more), prices only going up, every id once', async () => {
+    const { COSTUMES, EFFECTS, DECOS } = await import('../src/shop');
+    for (const list of [EFFECTS, DECOS]) {
+      expect(list.length).toBeGreaterThanOrEqual(20);
+      expect(list.length % 4).toBe(0);
+      expect(list[0]!.price).toBe(0);
+      expect(list.every((x, i) => i === 0 || x.price >= list[i - 1]!.price)).toBe(true);
+    }
+    const ids = [...COSTUMES, ...EFFECTS, ...DECOS].map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
