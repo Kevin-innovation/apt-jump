@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.14.1', date: '2026-12-17', title: '모바일 순위 정리',
+    notes: [
+      '휴대폰 순위에서 칭호가 줄 전체로 길게 늘어나지 않고 이름 길이만큼 작게 보여요',
+      '한 사람이 두 줄(이름 · 점수 / 칭호 · 거리)로 줄어 한 화면에 더 많이 보여요',
+    ],
+  },
+  {
     version: '3.14.0', date: '2026-12-17', title: '하트 순위 · 하트 도전과제와 칭호',
     notes: [
       '하트는 한 번이라도 플레이한 공유 맵에만 누를 수 있어요',

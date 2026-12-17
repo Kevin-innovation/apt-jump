@@ -556,10 +556,17 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   .rank:not(.time) > .rank-distance { grid-area: dist; font-size: .85em; text-align: right; }
   .rank:not(.time) > .rank-score { grid-area: score; }
 }
+/*
+ * A narrow list: two lines, the name and score, then the badge, the title as a small plaque as long as its name
+ * (not a bar across the row), and the distance at the right.
+ */
+@container (max-width: 51.99em) {
+  .rank:not(.time) > .rank-title { justify-self: start; width: auto; min-width: 6em; max-width: 100%; padding: 2px .9em; font-size: .78em; line-height: 1.35; }
+}
 @container (max-width: 31.99em) {
-  .rank:not(.time) { grid-template-columns: 2.4em minmax(0, 1fr) 6.4em; grid-template-areas: 'rank nick nick' 'badge title title' '. dist score'; grid-template-rows: 1.6em 1.9em 1.5em; }
-  .rank:not(.time) > .rank-nick { font-size: min(1em, calc((100cqi - 4em) / 18)); }
-  .rank:not(.time) > .rank-distance { text-align: left; }
+  .rank:not(.time) { grid-template-columns: 2.4em minmax(0, 1fr) auto; grid-template-areas: 'rank nick score' 'badge title dist'; grid-template-rows: 1.7em 1.75em; }
+  .rank:not(.time) > .rank-nick { font-size: min(1em, calc((100cqi - 10em) / 18)); }
+  .rank:not(.time) > .rank-distance { font-size: .78em; }
 }
 /* A narrower list of map times gives every date a second line of its own. The first line keeps tight columns, a fixed
    one for the time so names line up, and every name sized to what is left for 16 full-width letters (this board has
