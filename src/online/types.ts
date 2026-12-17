@@ -4,7 +4,7 @@ import type { AchievementCatalog } from './achievementview';
 /** A finished week's reward: its place (1–3) if any, and whether it was for running often. */
 export interface Profile {
   nickname: string; costume: string; effect: string; deco: string; title: string | null; badge: string | null;
-  week: { rank: number | null; score: number } | null; hearts: number; firsts: number; achievements: number; mine: boolean;
+  week: { rank: number | null; score: number } | null; hearts: number; firsts: number; /** Maker points (src/maker.ts). */ points: number; achievements: number; mine: boolean;
   runs: number; titles: number; best: { score: number; rank: number | null };
   maps: { id: string; title: string; likes: number; plays: number; clears: number; segments: number }[];
 }
@@ -119,7 +119,7 @@ export interface Online {
   /** Cards of the maps named, at most 20 a call; ones taken down are left out. */
   mapCards(ids: string[]): Promise<SharedMapInfo[]>;
   /** By first places (`firsts`), or by hearts on each maker's maps (`firsts` then counts the hearts). */
-  mapLeaders(by?: 'firsts' | 'hearts' | 'heartsWeek'): Promise<MapLeaders>;
+  mapLeaders(by?: 'firsts' | 'hearts' | 'heartsWeek' | 'points'): Promise<MapLeaders>;
   /** When the latest newly shared map went up, or null with none. */
   newestMap(): Promise<number | null>;
   getMap(id: string): Promise<string | null>;
