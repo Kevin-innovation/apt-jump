@@ -32,8 +32,6 @@ type CatalogAchievement = AchievementCatalog['achievements'][number];
 type CatalogTitle = AchievementCatalog['titles'][number];
 type AchievementFilter = 'all' | 'locked' | 'unlocked';
 type AchievementTab = 'achievements' | 'titles';
-/** The category row has this many slots on either tab, so its buttons never change size or place. */
-const CATEGORY_SLOTS = 9;
 const STAT_NAMES: Record<AchievementStat, string> = {
   runs: '달리기', score: '점수', distance: '거리', slides: '슬라이드', stomps: '밟기', maxCombo: '콤보', perfects: '퍼펙트', honor: '명예',
 };
@@ -331,8 +329,8 @@ export class AchievementView {
   }
 
   /**
-   * The category: a stat for achievements, a rarity for titles. Always CATEGORY_SLOTS equal slots, empty ones at
-   * the end, so switching tabs moves nothing. Each shows how many of it are earned.
+   * The category: a stat for achievements, a rarity for titles, in equal columns filling the row. Each shows how
+   * many of it are earned.
    */
   private categoryBar(data: AchievementCatalog): HTMLElement {
     const bar = el('div', 'achievement-categories');
@@ -363,7 +361,8 @@ export class AchievementView {
       control.addEventListener('click', () => { c.pick(); this.page = 0; this.render(); });
       bar.append(control);
     }
-    for (let i = choices.length; i < CATEGORY_SLOTS; i++) bar.append(el('span', 'achievement-slot'));
+    // As many columns as the tab has categories: never an empty place at the end.
+    bar.style.gridTemplateColumns = `repeat(${choices.length}, minmax(0, 1fr))`;
     return bar;
   }
 

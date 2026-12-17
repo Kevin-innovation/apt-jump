@@ -52,7 +52,6 @@
 .achievement-view .achievement-category.rarity-1 b { color: #c9c2d8; } .achievement-view .achievement-category.rarity-2 b { color: #8fe07a; }
 .achievement-view .achievement-category.rarity-3 b { color: #7fb8ff; } .achievement-view .achievement-category.rarity-4 b { color: #d39bff; }
 .achievement-view .achievement-category.rarity-5 b { color: #ffb347; } .achievement-view .achievement-category.rarity-6 b { color: #ffe066; }
-.achievement-view .achievement-slot { min-height: 44px; border: 2px dashed #2c2052; }
 .achievement-view .achievement-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .achievement-view .achievement-filters button { min-height: 36px; }
 .achievement-view .achievement-categories [aria-pressed='true'], .achievement-view .achievement-filters [aria-pressed='true'] { color: #7dfff0; background: #3a2c6a; border-color: #7dfff0; }
@@ -127,7 +126,6 @@
   .achievement-view { gap: 4px; }
   .achievement-view .achievement-tabs button, .achievement-view .achievement-filters button { min-height: 32px; }
   .achievement-view .achievement-category { min-height: 38px; }
-  .achievement-view .achievement-slot { min-height: 38px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .achievement-view .from-right { animation: achievement-right .16s ease-out; }
