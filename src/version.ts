@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.4', date: '2026-12-17', title: '제작 등급 안내 팝업',
+    notes: [
+      '순위 · 제작자 탭의 긴 설명을 한 줄로 줄이고, 「등급 안내」 버튼을 누르면 점수 얻는 법과 등급표가 팝업으로 떠요',
+    ],
+  },
+  {
     version: '3.22.3', date: '2026-12-17', title: '카드 크기 통일',
     notes: [
       '유저 맵 카드가 다시 모두 같은 크기예요. 긴 닉네임 · 기록 · 통계는 두 줄로 늘어나지 않고 전광판처럼 흘러가요',

@@ -1,4 +1,4 @@
-import { GRADE_STEPS, GRADES, gradeLine, gradeOf, MAKER_GUIDE } from '../maker';
+import { GRADE_STEPS, GRADES, gradeLine, gradeOf, MAKER_POINTS } from '../maker';
 import { cleanUsername, PASSWORD_MAX, PASSWORD_MIN } from '../username';
 import { cleanNickname } from '../nickname';
 import { titleClasses, zoomable } from '../title-style';
@@ -166,6 +166,37 @@ function ticker(text: string, cls = ''): HTMLElement {
   box.append(inner);
   tickers.observe(box);
   return box;
+}
+
+/** The makers' guide popup: how points come, and each grade with its reward. Built on first opening. */
+function showMakerGuide(): void {
+  const pop = $('maker-guide') as HTMLDialogElement, body = $('maker-guide-body');
+  if (!body.childElementCount) {
+    const table = (title: string, rows: [string, string][]) => {
+      const h = document.createElement('h3'), dl = document.createElement('dl');
+      h.textContent = title;
+      for (const [k, v] of rows) {
+        const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = k;
+        dd.textContent = v;
+        row.append(dt, dd);
+        dl.append(row);
+      }
+      return [h, dl];
+    };
+    body.append(
+      ...table('점수 얻는 법', [
+        ['다른 사람이 내 맵 완주', `+${MAKER_POINTS.clear}점`], ['내 맵이 받은 하트', `+${MAKER_POINTS.heart}점`],
+        ['오늘의 맵 · 주간 도전 선정', `+${MAKER_POINTS.pick}점`], ['추천 맵 선정', `+${MAKER_POINTS.feature[1]}점`],
+        ['명예 맵 선정', `+${MAKER_POINTS.feature[2]}점`],
+      ]),
+      ...table('등급 (처음 오를 때 코인 보상)', GRADES.map((g) => [g.name, g.min ? `${num(g.min)}점 · 코인 ${num(g.coins)}` : '처음 시작'])),
+    );
+    $('maker-guide-close').addEventListener('click', () => pop.close());
+    pop.addEventListener('click', (e) => { if (e.target === pop) pop.close(); });
+    pop.addEventListener('keydown', (e) => e.stopPropagation());
+  }
+  pop.showModal();
 }
 
 /** The badges by tracked starts: what each says on hover. */
@@ -539,7 +570,13 @@ export class OnlineScreens {
   /** Makers by their points: other players' clears, hearts, featuring and picks of their maps. */
   private async refreshMakers(): Promise<void> {
     const mine = $('rank-mine');
-    $('rank-reset').textContent = `${MAKER_GUIDE}점으로 제작 점수가 쌓여요. 등급: ${GRADE_STEPS}`;
+    // One short line and a button: the whole guide waits in a popup.
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'small guide-open';
+    open.textContent = '등급 안내';
+    open.addEventListener('click', () => showMakerGuide());
+    $('rank-reset').replaceChildren('내 맵이 사랑받을수록 등급이 올라요 ', open);
     if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
     const ticket = ++this.ticket;
     try {
