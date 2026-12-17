@@ -83,6 +83,10 @@ const EXTRA: readonly (Achievement & { rank: number })[] = [
     .map(([goal, rank]) => ({ id: `perfects-${goal}`, name: `퍼펙트 ${comma(goal!)}회`, description: `퍼펙트 착지 ${comma(goal!)}회`, stat: 'perfects' as const, goal: goal!, rank: rank! })),
   ...[[150, 5], [200, 6], [300, 6]]
     .map(([goal, rank]) => ({ id: `slides-${goal}`, name: `슬라이드 ${goal}회`, description: `장애물 슬라이드 성공 ${goal}회`, stat: 'slides' as const, goal: goal!, rank: rank! })),
+  // 3.10.1: every stat's list a multiple of three, so its pages have no empty places.
+  ...[750, 1000].map((goal) => ({ id: `runs-${goal}`, name: `러너 ${comma(goal)}판`, description: `검증된 일반 플레이 ${comma(goal)}회 완료`, stat: 'runs' as const, goal, rank: 6 })),
+  { id: 'distance-40000', name: '거리 40,000m', description: '일반 판에서 40,000m 달리기', stat: 'distance', goal: 40000, rank: 6 },
+  { id: 'stomps-1000', name: '밟기 1,000회', description: '적 밟기 1,000회', stat: 'stomps', goal: 1000, rank: 6 },
 ];
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
@@ -124,6 +128,10 @@ const DUOS: readonly [string, string, AchievementStat, AchievementStat, number][
   ['duo-showman', '쇼맨', 'score', 'maxCombo', 7],
   ['duo-night', '야간 질주자', 'slides', 'distance', 7],
   ['duo-spotlight', '스포트라이트', 'score', 'perfects', 9],
+  ['duo-drummer', '리듬 망치', 'stomps', 'maxCombo', 5],
+  ['duo-glider', '활공사', 'perfects', 'distance', 7],
+  ['duo-breaker', '도시 파괴자', 'stomps', 'score', 9],
+  ['duo-wind', '바람의 길', 'slides', 'runs', 9],
 ];
 
 /** The 초월 titles: [id, name, stat, goal reached on its ladder]. */
@@ -133,6 +141,7 @@ export const TRANSCENDENT: readonly [string, string, AchievementStat, number][] 
   ['x-perfects-1500', '중력의 예외', 'perfects', 1500],
   ['x-perfects-3000', '착지의 신', 'perfects', 3000],
   ['x-slides-300', '마찰 없는 세계', 'slides', 300],
+  ['x-runs-1000', '이 도시 그 자체', 'runs', 1000],
 ];
 
 /** 57 titles, then the 초월 ones: the original three, six tiers per stat, five cross-stat ranks, six pairs and a crown. */
@@ -151,6 +160,8 @@ export const TITLES: readonly Title[] = [
   })),
   ...DUOS.map(([id, name, a, b, n]) => ({ id, name, requires: [...ladderIds(a).slice(0, n), ...ladderIds(b).slice(0, n)] })),
   { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.map((a) => a.id) },
+  { id: 'debut', name: '옥상 데뷔', requires: ['first-run', 'slide-1', 'distance-1000'] },
+  { id: 'horizon', name: '수평선 너머', requires: ACHIEVEMENTS.filter((a) => a.stat === 'distance').map((a) => a.id) },
   // 초월: above 신화, each at a goal of its stat's own ladder.
   ...TRANSCENDENT.map(([id, name, stat, goal]) => ({ id, name, requires: ACHIEVEMENTS.filter((a) => a.stat === stat && a.goal <= goal).map((a) => a.id) })),
 ];

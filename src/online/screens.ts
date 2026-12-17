@@ -1,6 +1,6 @@
 import { cleanUsername, PASSWORD_MAX, PASSWORD_MIN } from '../username';
 import { cleanNickname } from '../nickname';
-import { titleClasses } from '../title-style';
+import { titleClasses, zoomable } from '../title-style';
 import { achievementById, achievementRank } from '../achievements';
 import { statIcon } from '../badges';
 import { costumeById } from '../shop';
@@ -94,10 +94,9 @@ function difficulty(started: number, done: number): [tier: string, label: string
 function chip(cls: string, label: string, value: string): HTMLElement {
   const c = document.createElement('span');
   c.className = `chip ${cls}`;
-  const i = document.createElement('i'), b = document.createElement('b');
+  const i = document.createElement('i');
   i.textContent = label;
-  b.textContent = value;
-  c.append(i, ' ', b);
+  c.append(i, ticker(value));
   return c;
 }
 
@@ -118,6 +117,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   }
   const rateEl = document.createElement('span');
   rateEl.className = 'rate';
+  rateEl.title = `완주율 ${started ? `${rate}%` : '-'}`;
   const meter = document.createElement('span'), fill = document.createElement('i');
   meter.className = 'meter';
   fill.style.width = `${started ? Math.max(rate, 3) : 0}%`;
@@ -127,7 +127,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   tag.textContent = label;
   const text = document.createElement('span');
   text.className = 'rate-text';
-  text.textContent = `완주율 ${started ? `${rate}%` : '-'}`;
+  text.textContent = started ? `${rate}%` : '-';
   rateEl.append(meter, text, tag);
   row.append(rateEl);
   return row;
@@ -135,13 +135,33 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
 
 /** The row of labels on a card's top left corner; the card's lines move down to make room for it. */
 function cardTags(card: HTMLElement): HTMLElement {
-  let row = card.querySelector<HTMLElement>(':scope > .card-tags');
+  // A shared card has them inline at the start of its name's line, so a label never makes a card taller.
+  const line = card.querySelector<HTMLElement>('.map-title');
+  let row = (line ?? card).querySelector<HTMLElement>(':scope > .card-tags');
   if (!row) {
     row = document.createElement('span');
     row.className = 'card-tags';
-    card.prepend(row);
+    (line ?? card).prepend(row);
   }
   return row;
+}
+
+/** Ticker lines: text too long for its box scrolls slowly back and forth, like an LED sign, instead of wrapping. */
+const tickers = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    const box = target as HTMLElement, over = (box.firstElementChild as HTMLElement).scrollWidth - box.clientWidth;
+    box.classList.toggle('is-moving', over > 1);
+    box.style.setProperty('--shift', `${-Math.max(0, over)}px`);
+    box.style.setProperty('--dur', `${Math.max(4, 3 + over / 20).toFixed(1)}s`);
+  }
+});
+function ticker(text: string, cls = ''): HTMLElement {
+  const box = document.createElement('span'), inner = document.createElement('span');
+  box.className = `ticker ${cls}`.trim();
+  inner.textContent = text;
+  box.append(inner);
+  tickers.observe(box);
+  return box;
 }
 
 /** The badges by tracked starts: what each says on hover. */
@@ -406,7 +426,7 @@ export class OnlineScreens {
           s.textContent = t;
           // The whole text on hover, where a column cuts it short.
           if (cls === 'rank-nick' || cls === 'rank-title') s.title = t;
-          if (cls === 'rank-title' && t) s.classList.add(...titleClasses(t));
+          if (cls === 'rank-title' && t) { s.classList.add(...titleClasses(t)); zoomable(s, t, t); }
           // The runner in the costume they wear, before their name.
           if (cls === 'rank-nick') s.prepend(runnerPicture(r.costume));
           // The badge, left of the title: the achievement's stat on its rarity's colour.
@@ -713,8 +733,13 @@ export class OnlineScreens {
     const holder = m.bestBy ? `${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
     const maker = `${m.author}${m.mine ? '(나)' : ''}`, record = m.best === null ? '없음' : [holder, timeText(m.best)].filter(Boolean).join(' ');
     this.makers.set(m.id, m.author);
-    const card = mapCard(shownTitle(m.title, m.author), `제작 ${maker} · 1등 ${record}`, buttons);
+    const name = shownTitle(m.title, m.author);
+    const card = mapCard(name, `제작 ${maker} · 1등 ${record}`, buttons);
     card.dataset.mapId = m.id;
+    // The name on one line, a ticker when long, with the card's labels in front of it.
+    const line = card.firstElementChild!.firstElementChild as HTMLElement;
+    line.className = 'map-title';
+    line.replaceChildren(ticker(name));
     // Each name on a chip of its own: the maker's and, in gold, first place's.
     const people = card.querySelector('small')!;
     people.className = 'map-people';

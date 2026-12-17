@@ -950,3 +950,45 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .map-stats .rate-text { display: inline-block; min-width: 6.2em; text-align: right; white-space: nowrap; }
 .map-stats .tier { box-sizing: border-box; display: inline-grid; place-items: center; width: 4.4em; height: 1.6em; padding: 0; line-height: 1; white-space: nowrap; }
 
+
+/*
+ * Shared cards, final layout: every card the same height whatever it holds. Three fixed single lines (name with its
+ * labels, maker and first place, counts with the rate), the buttons in a column at the right. Text too long for its
+ * box never wraps: it moves like an LED sign (.ticker).
+ */
+#maps #shared-list .card { grid-template-columns: minmax(0, 1fr) 4.4em; grid-template-rows: 1fr 1fr; gap: 0 8px; padding: 6px 8px; align-content: stretch; }
+#maps #shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); }
+#maps #shared-list .card:is(.is-new, .is-best, .is-hot) { padding-top: 6px; }
+#maps #shared-list .card > div { grid-row: 1 / span 2; display: grid; grid-template-rows: 1.45em 1.4em 1.25em; row-gap: 3px; align-content: center; min-width: 0; }
+#maps #shared-list .card > button { height: 26px; min-height: 0; margin: 2px 0; }
+#maps #shared-list .map-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .95em; line-height: 1.45em; white-space: nowrap; }
+#maps #shared-list .map-title > .ticker { flex: 1; }
+#maps #shared-list .map-title > .card-tags { position: static; flex: none; display: flex; gap: 3px; }
+#maps #shared-list .map-title > .card-tags > * { position: static; font-size: 10px; line-height: 15px; box-shadow: none; }
+#maps #shared-list .card small.map-people { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; margin: 0; height: 100%; font-size: .72em; }
+#maps #shared-list .map-people .chip { display: flex; align-items: center; gap: .4em; min-width: 0; height: 100%; min-height: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; }
+#maps #shared-list .map-people .chip i { flex: none; }
+#maps #shared-list .map-people .chip .ticker { flex: 1; color: #fff6e0; }
+#maps #shared-list .map-people .chip.crown .ticker { color: #ffe9a8; }
+#maps #shared-list .map-people .chip.crown.none .ticker { color: #8f84b8; }
+#maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; }
+#maps #shared-list .card .map-stats > span { flex: none; }
+#maps #shared-list .card .map-stats > .rate { gap: .4em; margin-left: auto; }
+#maps #shared-list .map-stats .meter { width: 3.2em; }
+#maps #shared-list .map-stats .rate-text { min-width: 2.6em; }
+#maps #shared-list .map-stats .tier { width: 3.8em; height: 1.45em; font-size: .95em; }
+
+.ticker { display: block; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ticker > span { display: inline-block; white-space: nowrap; }
+.ticker.is-moving { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 10px), transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .ticker.is-moving > span { animation: ticker var(--dur, 6s) ease-in-out infinite alternate; }
+}
+@keyframes ticker { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift, 0)); } }
+/* Older rules let card text wrap: a ticker's line never does, and no line of the card can grow it. */
+#maps #shared-list .card .ticker, #maps #shared-list .card .ticker > span { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+#maps #shared-list .card .ticker > span { display: inline-block; overflow: visible; }
+#maps #shared-list .card > div > * { min-height: 0; overflow: hidden; }
+/* A page with fewer rows (the first, under its headings) doesn't stretch its cards to fill the space. */
+#maps #shared-list { align-content: start; }
+#maps #shared-list .card { align-self: start; }
