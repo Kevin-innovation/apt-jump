@@ -9,7 +9,9 @@ export interface VerifiedRunStats {
   perfects: number;
 }
 
-export type AchievementStat = 'runs' | keyof VerifiedRunStats;
+/** 'honor': given by the server when a week ends (its winners), never by a run's numbers. */
+export type AchievementStat = 'runs' | keyof VerifiedRunStats | 'honor';
+type RunStat = Exclude<AchievementStat, 'honor'>;
 
 export interface Achievement {
   id: string;
@@ -28,6 +30,8 @@ export interface Title {
 /** Accumulated counters: totals for counts, bests for scores. */
 export interface AchievementTotals extends VerifiedRunStats {
   runs: number;
+  /** Never counted: honours are given one by one. */
+  honor?: number;
 }
 
 const comma = (n: number): string => n.toLocaleString('ko-KR');
@@ -69,6 +73,13 @@ const LADDERS: readonly Ladder[] = [
     name: (n) => `퍼펙트 ${n}회`, description: (n) => `퍼펙트 착지 ${n}회` },
 ];
 
+/** [achievement id, its name, how it is earned, the title it gives]. */
+export const HONORS: readonly [string, string, string, string][] = [
+  ['honor-champion', '주간 1위', '한 주를 주간 순위 1위로 마치기', '주간 챔피언'],
+  ['honor-conqueror', '유저맵 1위', '한 주를 유저맵 순위 1위로 마치기', '맵 정복자'],
+  ['honor-maker', '인기 맵 제작', '내 맵이 한 주 동안 가장 많이 플레이되기', '인기 제작자'],
+];
+
 /**
  * Goals added on top of a ladder later, with their rarity fixed: so the ladder's own rarities (and the rewards
  * already paid by them) stay as they were. Scores grew several times over with gears in 3.0.
@@ -87,6 +98,8 @@ const EXTRA: readonly (Achievement & { rank: number })[] = [
   ...[750, 1000].map((goal) => ({ id: `runs-${goal}`, name: `러너 ${comma(goal)}판`, description: `검증된 일반 플레이 ${comma(goal)}회 완료`, stat: 'runs' as const, goal, rank: 6 })),
   { id: 'distance-40000', name: '거리 40,000m', description: '일반 판에서 40,000m 달리기', stat: 'distance', goal: 40000, rank: 6 },
   { id: 'stomps-1000', name: '밟기 1,000회', description: '적 밟기 1,000회', stat: 'stomps', goal: 1000, rank: 6 },
+  // 3.12.0: honours of a finished week, given when it is paid (rewards.payWeek).
+  ...HONORS.map(([id, name, description]) => ({ id, name, description, stat: 'honor' as const, goal: 1, rank: 6 })),
 ];
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
@@ -98,7 +111,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   ...EXTRA.map(({ rank: _rank, ...a }) => a),
 ];
 
-const STATS: readonly AchievementStat[] = ['runs', 'score', 'distance', 'slides', 'stomps', 'maxCombo', 'perfects'];
+const STATS: readonly RunStat[] = ['runs', 'score', 'distance', 'slides', 'stomps', 'maxCombo', 'perfects'];
 
 const ladderIds = (stat: AchievementStat): readonly string[] =>
   ACHIEVEMENTS.filter((a) => a.stat === stat).sort((a, b) => a.goal - b.goal).map((a) => a.id);
@@ -107,11 +120,11 @@ const ladderIds = (stat: AchievementStat): readonly string[] =>
  * Six tiers per stat: a tier's number is how many goals of its ladder it asks for.
  * Ids and requirements of the first 30 titles never change: players have them equipped.
  */
-const TIER_MARKS: Record<AchievementStat, readonly number[]> = {
+const TIER_MARKS: Record<RunStat, readonly number[]> = {
   runs: [1, 3, 5, 7, 10, 13], score: [1, 3, 5, 7, 9, 11], distance: [1, 3, 5, 7, 9, 11], slides: [1, 3, 5, 7, 9, 11],
   stomps: [1, 3, 5, 7, 9, 11], maxCombo: [1, 3, 5, 7, 9, 11], perfects: [1, 3, 5, 7, 9, 11],
 };
-const TIER_NAMES: Record<AchievementStat, readonly string[]> = {
+const TIER_NAMES: Record<RunStat, readonly string[]> = {
   runs: ['동네 러너', '출근길 단골', '계단 마니아', '옥상 순찰대', '잠들지 않는 발', '도시의 심장'],
   score: ['점수 수집가', '하이스코어러', '스코어 헌터', '숫자의 마술사', '전광판 점령자', '점수의 신'],
   distance: ['산책 러너', '장거리 러너', '지평선 추적자', '끝없는 질주', '도시 횡단자', '지도 밖의 러너'],
@@ -159,11 +172,13 @@ export const TITLES: readonly Title[] = [
     requires: STATS.map((stat) => ladderIds(stat)[at - 1]!).filter((id): id is string => !!id),
   })),
   ...DUOS.map(([id, name, a, b, n]) => ({ id, name, requires: [...ladderIds(a).slice(0, n), ...ladderIds(b).slice(0, n)] })),
-  { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.map((a) => a.id) },
+  // Every goal a run can reach: honours are not part of it.
+  { id: 'crown', name: '아파트의 왕', requires: ACHIEVEMENTS.filter((a) => a.stat !== 'honor').map((a) => a.id) },
   { id: 'debut', name: '옥상 데뷔', requires: ['first-run', 'slide-1', 'distance-1000'] },
   { id: 'horizon', name: '수평선 너머', requires: ACHIEVEMENTS.filter((a) => a.stat === 'distance').map((a) => a.id) },
   // 초월: above 신화, each at a goal of its stat's own ladder.
   ...TRANSCENDENT.map(([id, name, stat, goal]) => ({ id, name, requires: ACHIEVEMENTS.filter((a) => a.stat === stat && a.goal <= goal).map((a) => a.id) })),
+  ...HONORS.map(([id, , , name]) => ({ id: `title-${id}`, name, requires: [id] })),
 ];
 
 /** An achievement's rarity, 1 (일반) to 6 (신화): how far up its own stat's ladder it stands. */
@@ -192,7 +207,7 @@ export function titleById(id: string | null | undefined): Title | null {
 
 /** Clamped so a catalog row can show progress without leaking past its goal. */
 export function achievementValue(a: Achievement, totals: AchievementTotals): number {
-  const value = totals[a.stat];
+  const value = totals[a.stat] ?? 0;
   return Number.isFinite(value) ? Math.min(a.goal, Math.max(0, Math.floor(value))) : 0;
 }
 

@@ -38,6 +38,14 @@ pch check dist     # Patch 헤드리스 검사 (로그인 불필요)
 
 - 공유 절차(3.4.0~, `convex/maps.ts`): `shareStart`가 내용을 `mapShares`에만 보관하고, `shareFinish`는 재생해 골에 도착했는지 검증하고 `maps`/`mapBodies`에 한 트랜잭션으로 게시만 합니다(갱신은 그때까지 이전 내용 유지). 이 확인용 판은 `mapTimes`와 `maps.plays`를 바꾸지 않으며(3.6.0~), 둘은 공개 맵을 완주한 판(`maptimes.finish`)에서만 바뀝니다. 내용이 바뀐 갱신은 새 `bodyId`를 만들고, 이전 내용의 기록은 남아 「이전 버전」 기록(`maptimes.versions`)에서 볼 수 있습니다. 예전 방식으로 저장된 제작자의 확인용 행(내용 생성 1초 이내)은 지우지 않고 순위에서만 숨깁니다. 예전 `publish`/`update`는 새로고침 안내로 거부합니다. `rename`은 제목만 바꾸며 내용(`bodyId`)과 기록은 그대로입니다. Convex를 웹보다 먼저(또는 함께) 배포하세요.
 
+### 유저 맵 목록 (3.9.0~)
+
+- 주간 집계: `mapWeeks`(주·맵·시작 수)에 `maptimes.start`/`countStart`가 더합니다. 3.12.0부터 제작자 본인의 시작은 세지 않습니다. BEST!/HOT과 「주간 인기순」은 이번 주 행 기준이며, 이번 주에 아직 시작이 하나도 없으면(월요일 새벽) 지난주 것을 보여 줍니다(`popularWeek`).
+- 하루 공유 한도: 새 맵은 하루(KST) 3개까지(`users.mapDay`/`mapsToday`, `shareStart`·`shareSettle`에서 확인). 이미 공유한 맵의 갱신은 세지 않습니다. 남은 수는 `maps.shareQuota`.
+- 유저맵 순위(`maps.leaders`): 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어 많은 순. 1등은 `maps.holderId`에 저장해 두고 기록 확정(`maptimes.settle`)과 내용 갱신 때 다시 계산합니다. 값이 없는 예전 맵은 그 자리에서 계산하며, `maps.backfillHolders`(내부 함수)로 한 번 채웁니다.
+- 찾기(`maps.find`): 최근 갱신 순으로 1,000개 안에서 이름·제작자 닉네임 부분 일치와 난이도(`src/maptier.ts`, 카드와 같은 기준)로 걸러 40개까지.
+- 좋아요·신고(`maps.like`/`report`/`social`, `mapLikes`/`mapReports`): 로그인한 다른 회원만, 한 사람당 하나. 좋아요 수는 `maps.likes`(「좋아요순」은 `by_likes`). 신고된 맵은 관리자 화면 「신고된 맵」에서 보고 `admin.removeMap`으로 내립니다(관리 기록에 제작자와 맵 이름). 맵을 내리면(`takeDown`) 내용·이번 주 집계·좋아요·신고가 함께 지워지고 시간 기록은 남습니다.
+
 ## 온라인 (Convex)
 
 - 계정: Convex Auth v2(2.1.0)의 아이디+비밀번호 방식. 세션과 아이디 저장은 Convex Auth 그대로이고, 비밀번호 해시(argon2id)·로그인 시도 제한(아이디당 분당 1회, 최대 5회 누적)은 `convex/components/authPassword`가 처리합니다. 이 컴포넌트는 Convex Auth의 password 컴포넌트를 복사해(Apache-2.0, 출처·라이선스 표기 유지) **흔한 비밀번호 목록 검사만 뺀 것**이며, 같은 이름(`authPassword`)·테이블(`passwords`)·인덱스·함수로 마운트되므로 기존 비밀번호 행을 그대로 읽습니다. 이메일·Google을 쓰지 않으므로 **비밀번호를 잊으면 되찾을 방법이 없습니다**.
@@ -129,7 +137,9 @@ npx convex deploy --env-file .env.convex-prod.local --codegen disable
 ### 코인 · 출석 · 미션 · 주간 보상
 
 - 코인은 서버만 지급합니다: 판의 동전(`ranking.settle`), 도전과제 해금(등급별), 출석(`daily.checkIn`, 1~7일 100~700), 오늘의 미션(`dailyMissions`, 하루 3개 · 200/350/600), 주간 보상. 가입 시 300.
-- 주간 보상(`convex/rewards.ts`, `convex/crons.ts`): 매주 월요일 00:05 KST에 끝난 주를 정산합니다. 1~3위 5,000/3,000/2,000(동점은 같은 순위·같은 보상), 그 주 검증된 판 10판 이상이면 300. 주당 한 번만 지급되고(`weeklyRewards.by_week`), 회원은 다음 타이틀 화면에서 한 번 안내를 봅니다.
+- 주간 보상(`convex/rewards.ts`, `convex/crons.ts`, 금액은 `src/rewards.ts`): 매주 월요일 00:05 KST에 끝난 주를 정산합니다. 1~3위 5,000/3,000/2,000(동점은 같은 순위·같은 보상), 그 주 검증된 판 10판 이상이면 300, 그 주 시작 수(`mapWeeks`) 1~3위 맵의 제작자 3,000/2,000/1,000(3.12.0~, 제작자 한 명당 가장 높은 맵 하나). 주당 한 번만 지급되고(`weeklyRewards.by_week`), 회원은 다음 타이틀 화면에서 한 번 안내를 봅니다.
+- 명예 도전과제(3.12.0~, 분류 `honor`, `HONORS`): 주간 1위 → `honor-champion`, 주간 인기 맵 1위 제작자 → `honor-maker`, 정산 시점 유저맵 순위 1위 → `honor-conqueror`. 판의 숫자로는 오르지 않고 정산(`achievements.grant`)에서만 한 번 지급되며, 각각 전설 칭호(`title-honor-*`)를 줍니다. `crown`(아파트의 왕)의 조건에서는 빠집니다.
+- 소급 해금(`achievements.regrant`, 내부 함수): 저장된 누적 기록이 이미 넘은 도전과제를 모두 지급합니다. 도전과제를 더한 배포 뒤 운영자가 한 번 실행하며, 다시 실행해도 더 주지 않습니다.
 - 정산이 빠졌다면(크론 실패 등) 끝난 주를 지정해 수동 지급합니다. 진행 중인 주는 거부됩니다.
 
 ```sh

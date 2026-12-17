@@ -151,7 +151,7 @@ describe('an account made past the game’s own sign-up', () => {
     const { a } = await bare('runner_1');
     expect(await a.query(api.users.me)).toEqual({ nickname: null });
     await expect(a.mutation(api.ranking.start, { version: SIM_VERSION })).rejects.toThrow('닉네임을 먼저');
-    await expect(a.mutation(api.maps.publish, { json: serializeMap(PRACTICE) })).rejects.toThrow('닉네임을 먼저');
+    await expect(a.mutation(api.maps.shareStart, { json: serializeMap(PRACTICE), version: SIM_VERSION })).rejects.toThrow('닉네임을 먼저');
     await expect(a.mutation(api.users.setNickname, { nickname: 'RUNNER-1' })).rejects.toThrow('아이디와 다르게');
     expect(await a.mutation(api.users.setNickname, { nickname: '옥상왕' })).toBe('옥상왕');
     await a.mutation(api.ranking.start, { version: SIM_VERSION });

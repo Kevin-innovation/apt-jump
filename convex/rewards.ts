@@ -4,13 +4,12 @@ import { isWeekKey, weekKey } from '../src/week';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
 import { weekCutoff } from './ranking';
+import { grant } from './achievements';
+import { mapFirsts } from './maps';
 import { credit } from './shop';
 
-/** Coins for a week's first, second and third (a tie shares the place and its coins). */
-export const PLACE_COINS = [5000, 3000, 2000] as const;
-/** Coins for everyone who ran this many verified runs in the week. */
-export const STEADY_COINS = 300;
-export const STEADY_RUNS = 10;
+import { MAKER_COINS, PLACE_COINS, STEADY_COINS, STEADY_RUNS } from '../src/rewards';
+export { MAKER_COINS, PLACE_COINS, STEADY_COINS, STEADY_RUNS };
 
 /** The seven day keys of a week, from its Monday. */
 function daysOf(week: string): string[] {
@@ -21,7 +20,9 @@ function daysOf(week: string): string[] {
 /** Pays a finished week once: the places from its board, and the steady runners from their daily tallies. */
 export async function payWeek(ctx: MutationCtx, week: string): Promise<number> {
   if (await ctx.db.query('weeklyRewards').withIndex('by_week', (q) => q.eq('week', week)).first()) return 0;
-  const pay = new Map<Id<'users'>, { rank?: number; steady: boolean; coins: number }>();
+  type Pay = { rank?: number; steady: boolean; coins: number; maker?: number; honors: string[] };
+  const pay = new Map<Id<'users'>, Pay>();
+  const of = (userId: Id<'users'>): Pay => pay.get(userId) ?? { steady: false, coins: 0, honors: [] };
   // The top three places, best first, a player once, equal scores sharing a place.
   const cutoff = await weekCutoff(ctx, week);
   const seen = new Set<Id<'users'>>();
@@ -32,7 +33,8 @@ export async function payWeek(ctx: MutationCtx, week: string): Promise<number> {
     count++;
     if (r.score !== last) { place = count; last = r.score; }
     if (place > PLACE_COINS.length) break;
-    pay.set(r.userId, { rank: place, steady: false, coins: PLACE_COINS[place - 1]! });
+    const p = of(r.userId);
+    pay.set(r.userId, { ...p, rank: place, coins: PLACE_COINS[place - 1]!, honors: place === 1 ? [...p.honors, 'honor-champion'] : p.honors });
   }
   // Steady runners: verified runs over the week's seven days.
   const days = new Set(daysOf(week));
@@ -40,12 +42,35 @@ export async function payWeek(ctx: MutationCtx, week: string): Promise<number> {
   for await (const d of ctx.db.query('dailyProgress')) if (days.has(d.day)) runs.set(d.userId, (runs.get(d.userId) ?? 0) + d.runs);
   for (const [userId, n] of runs) {
     if (n < STEADY_RUNS) continue;
-    const p = pay.get(userId) ?? { steady: false, coins: 0 };
+    const p = of(userId);
     pay.set(userId, { ...p, steady: true, coins: p.coins + STEADY_COINS });
+  }
+  // The makers of the week's most started maps, a maker once, by their best placed map.
+  let mplace = 0, mlast = -1, mcount = 0;
+  for await (const w of ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week)).order('desc')) {
+    const map = await ctx.db.get(w.mapId);
+    if (!map) continue;
+    mcount++;
+    if (w.starts !== mlast) { mplace = mcount; mlast = w.starts; }
+    if (mplace > MAKER_COINS.length) break;
+    const p = of(map.ownerId);
+    if (p.maker) continue;
+    pay.set(map.ownerId, { ...p, maker: mplace, coins: p.coins + MAKER_COINS[mplace - 1]!, honors: mplace === 1 ? [...p.honors, 'honor-maker'] : p.honors });
+  }
+  // Whoever holds first place on the most user maps as the week ends.
+  for (const r of (await mapFirsts(ctx)).ranked) {
+    if (r.rank !== 1) break;
+    const p = of(r.userId);
+    pay.set(r.userId, { ...p, honors: [...p.honors, 'honor-conqueror'] });
   }
   for (const [userId, p] of pay) {
     await credit(ctx, userId, p.coins);
-    await ctx.db.insert('weeklyRewards', { week, userId, ...(p.rank ? { rank: p.rank } : {}), steady: p.steady, coins: p.coins, seen: false });
+    const honors: string[] = [];
+    for (const h of p.honors) if (await grant(ctx, userId, h)) honors.push(h);
+    await ctx.db.insert('weeklyRewards', {
+      week, userId, ...(p.rank ? { rank: p.rank } : {}), steady: p.steady, coins: p.coins, seen: false,
+      ...(p.maker ? { maker: p.maker } : {}), ...(honors.length ? { honors } : {}),
+    });
   }
   return pay.size;
 }
@@ -64,7 +89,7 @@ export const payLastWeek = internalMutation({
   },
 });
 
-const reward = v.object({ week: v.string(), rank: v.union(v.null(), v.number()), steady: v.boolean(), coins: v.number() });
+const reward = v.object({ week: v.string(), rank: v.union(v.null(), v.number()), steady: v.boolean(), coins: v.number(), maker: v.union(v.null(), v.number()), honors: v.array(v.string()) });
 
 /** Week rewards the signed-in player hasn't been told about yet. */
 export const unseen = query({
@@ -74,7 +99,7 @@ export const unseen = query({
     const id = (await getAuthUserId(ctx)) as Id<'users'> | null;
     if (!id) return [];
     const rows = await ctx.db.query('weeklyRewards').withIndex('by_user_seen', (q) => q.eq('userId', id).eq('seen', false)).take(10);
-    return rows.map((r) => ({ week: r.week, rank: r.rank ?? null, steady: r.steady, coins: r.coins }));
+    return rows.map((r) => ({ week: r.week, rank: r.rank ?? null, steady: r.steady, coins: r.coins, maker: r.maker ?? null, honors: r.honors ?? [] }));
   },
 });
 

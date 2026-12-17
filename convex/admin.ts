@@ -8,6 +8,7 @@ import { weekKey } from '../src/week';
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
 
 /** The one admin: the account that owns this sign-in id in Convex Auth's username component. */
@@ -319,5 +320,33 @@ export const logs = query({
     await requireAdmin(ctx);
     const r = await ctx.db.query('adminLog').order('desc').paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 50) });
     return { page: r.page.map((l) => ({ at: l._creationTime, action: l.action, target: l.targetName, targetId: l.targetId, sessions: l.sessions, amount: l.amount, note: l.note })), isDone: r.isDone, continueCursor: r.continueCursor };
+  },
+});
+
+/** Shared maps players reported, the most reported first. */
+export const reportedMaps = query({
+  args: {},
+  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), reports: v.number(), likes: v.number(), createdAt: v.number() })),
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const maps = await ctx.db.query('maps').withIndex('by_reports', (q) => q.gt('reports', 0)).order('desc').take(30);
+    return Promise.all(maps.map(async (m) => ({
+      id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime,
+    })));
+  },
+});
+
+/** Takes a shared map down, as its maker could; logged against the maker with the map's name. */
+export const removeMap = mutation({
+  args: { id: v.id('maps') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const adminId = await requireAdmin(ctx);
+    const m = await ctx.db.get(id);
+    if (!m) throw new ConvexError('이미 내려간 맵입니다.');
+    const owner = await ctx.db.get(m.ownerId);
+    await takeDown(ctx, m);
+    if (owner) await log(ctx, adminId, owner, 'removeMap', 0, { note: m.title });
+    return null;
   },
 });

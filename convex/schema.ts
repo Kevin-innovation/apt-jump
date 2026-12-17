@@ -53,7 +53,15 @@ export default defineSchema({
     rateAttempts: v.optional(v.number()), rateCompletions: v.optional(v.number()),
     // When a verified update last changed the content (and so began its times anew); absent if it never has.
     contentUpdatedAt: v.optional(v.number()),
-  }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts']),
+    // Who holds first place on the content it has now, kept as times come in (null: nobody yet; absent: not yet worked out).
+    holderId: v.optional(v.union(v.id('users'), v.null())),
+    // Players who liked it, and who reported it (both one per player).
+    likes: v.optional(v.number()), reports: v.optional(v.number()),
+  }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
+    .index('by_reports', ['reports']).index('by_likes', ['likes']),
+  mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
+  // A report of a shared map, for the admin to look at.
+  mapReports: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
   // Public starts of each map over one ranking week (Monday 00:00 KST): what BEST!, HOT and 주간 인기순 go by.
   mapWeeks: defineTable({ week: v.string(), mapId: v.id('maps'), starts: v.number() })
     .index('by_week_starts', ['week', 'starts']).index('by_week_map', ['week', 'mapId']),
@@ -86,7 +94,7 @@ export default defineSchema({
   // What the admin did. Never a password, hash, token or session id.
   adminLog: defineTable({
     adminId: v.id('users'), targetId: v.id('users'), targetName: v.string(),
-    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume')),
+    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume'), v.literal('removeMap')),
     sessions: v.number(),
     // For coins: how many were given (+) or taken (-); for a costume taken back: which, and the coins refunded.
     amount: v.optional(v.number()), note: v.optional(v.string()),
@@ -108,6 +116,8 @@ export default defineSchema({
   // week; `seen` once the player has been told.
   weeklyRewards: defineTable({
     week: v.string(), userId: v.id('users'), rank: v.optional(v.number()), steady: v.boolean(), coins: v.number(), seen: v.boolean(),
+    // The place of their map among the week's most started (its maker is paid for it), and honours earned with the week.
+    maker: v.optional(v.number()), honors: v.optional(v.array(v.string())),
   }).index('by_week', ['week']).index('by_user_seen', ['userId', 'seen']),
   dailyProgress: defineTable({
     userId: v.id('users'), day: v.string(),

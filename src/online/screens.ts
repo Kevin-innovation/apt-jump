@@ -10,7 +10,8 @@ import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
 import { weekEnd, weekKey } from '../week';
-import { errorText, type MapOrder, type MapVersion, type Online, type SharedMapInfo } from './types';
+import { errorText, type MapOrder, type MapTierName, type MapVersion, type Online, type SharedMapInfo } from './types';
+import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -46,8 +47,8 @@ function heading(text: string): HTMLElement {
   return h;
 }
 /** The shared list's orders: each press of the button moves to the next. */
-const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순' };
-const NEXT_ORDER: Record<MapOrder, MapOrder> = { new: 'old', old: 'popular', popular: 'new' };
+const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순', liked: '좋아요순' };
+const NEXT_ORDER: Record<MapOrder, MapOrder> = { new: 'old', old: 'popular', popular: 'liked', liked: 'new' };
 /** How long a newly shared map wears its NEW tag. */
 const NEW_FOR = 24 * 3_600_000;
 /** How often the title looks for a newly shared map. */
@@ -83,11 +84,10 @@ function recordedAt(at: number | undefined): HTMLTimeElement {
   return el;
 }
 
-/** How hard a map has turned out, by the share of its starts that finished; too few starts don't say yet. */
+/** How hard a map has turned out, and its name: the same tiers the server's search goes by. */
 function difficulty(started: number, done: number): [tier: string, label: string] {
-  if (started < 5) return ['new', '측정 중'];
-  const r = done / started;
-  return r >= 0.5 ? ['easy', '쉬움'] : r >= 0.2 ? ['mid', '보통'] : r >= 0.05 ? ['hard', '어려움'] : ['brutal', '극악'];
+  const tier = mapTier(started, done);
+  return [tier, TIER_NAMES[tier]];
 }
 
 /** A labelled value on a card: who made it, who holds first place. */
@@ -109,6 +109,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   row.title = '3.7.1부터 센 값이에요';
   const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
   if (m.weekStarts) parts.push(['week', `이번 주 ${num(m.weekStarts)}`]);
+  if (m.likes) parts.push(['likes', `♥ ${num(m.likes)}`]);
   for (const [cls, text] of parts) {
     const s = document.createElement('span');
     s.className = cls;
@@ -184,6 +185,38 @@ function markBadge(card: HTMLElement, badge: keyof typeof BADGES | null): void {
   cardTags(card).append(tag);
 }
 
+/** A row of a player board (weekly, user maps): place, runner and name, badge, worn title, then two numbers. */
+function boardRow(r: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; mine: boolean }, score: string, distance: string, tied: boolean): HTMLElement {
+  const row = document.createElement('div');
+  row.className = r.mine ? 'rank me' : 'rank';
+  if (tied && r.rank === 1) row.classList.add('tied');
+  // Gold, silver and bronze for the first three places.
+  if (r.rank <= 3) row.dataset.top = String(r.rank);
+  const cells: [string, string][] = [
+    ['rank-place', String(r.rank)], ['rank-nick', r.nickname], ['rank-badge', ''], ['rank-title', r.title ?? ''],
+    ['rank-score', score], ['rank-distance', distance],
+  ];
+  for (const [cls, t] of cells) {
+    const s = document.createElement('span');
+    s.className = cls;
+    s.textContent = t;
+    // The whole text on hover, where a column cuts it short.
+    if (cls === 'rank-nick' || cls === 'rank-title') s.title = t;
+    if (cls === 'rank-title' && t) { s.classList.add(...titleClasses(t)); zoomable(s, t, t); }
+    // The runner in the costume they wear, before their name.
+    if (cls === 'rank-nick') s.prepend(runnerPicture(r.costume));
+    // The badge, left of the title: the achievement's stat on its rarity's colour.
+    const badge = cls === 'rank-badge' ? achievementById(r.badge) : null;
+    if (badge) {
+      s.classList.add('ach-badge', `r${achievementRank(badge.id)}`);
+      s.replaceChildren(statIcon(badge.stat));
+      s.title = `대표 도전과제: ${badge.name}`;
+    }
+    row.append(s);
+  }
+  return row;
+}
+
 /** Account, weekly ranking and shared maps. Works, with a plain notice, when nothing is connected. */
 export class OnlineScreens {
   online: Online | null = null;
@@ -230,6 +263,15 @@ export class OnlineScreens {
     // Keys typed in the box are its own: not the pager's arrows, and Esc only closes the box.
     $('map-rename').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); this.closeName(); } });
     $('shared-order').addEventListener('click', () => { this.order = NEXT_ORDER[this.order]; void this.refreshMaps(); });
+    $('map-find').addEventListener('submit', (e) => { e.preventDefault(); void this.refreshMaps(); });
+    $('map-find-tier').addEventListener('change', () => void this.refreshMaps());
+    $('map-find-clear').addEventListener('click', () => {
+      ($('map-find-text') as HTMLInputElement).value = '';
+      ($('map-find-tier') as HTMLSelectElement).value = '';
+      void this.refreshMaps();
+    });
+    $('mt-like').addEventListener('click', () => void this.like());
+    $('mt-report').addEventListener('click', () => void this.report());
     $('mt-now').addEventListener('click', () => this.showVersions(false));
     $('mt-old').addEventListener('click', () => this.showVersions(true));
     $('mt-newer').addEventListener('click', () => this.showVersions(true, this.versionAt - 1));
@@ -410,36 +452,7 @@ export class OnlineScreens {
       const b = await this.online.board(weekKey(this.online.now()));
       if (ticket !== this.ticket) return;
       const tied = tieBoard(b.top, `${num(b.top[0]?.score ?? 0)}점`);
-      const rows = b.top.map((r) => {
-        const row = document.createElement('div');
-        row.className = r.mine ? 'rank me' : 'rank';
-        if (tied && r.rank === 1) row.classList.add('tied');
-        // Gold, silver and bronze for the first three places.
-        if (r.rank <= 3) row.dataset.top = String(r.rank);
-        const cells: [string, string][] = [
-          ['rank-place', String(r.rank)], ['rank-nick', r.nickname], ['rank-badge', ''], ['rank-title', r.title ?? ''],
-          ['rank-score', `${num(r.score)}점`], ['rank-distance', `${num(r.distance)}m`],
-        ];
-        for (const [cls, t] of cells) {
-          const s = document.createElement('span');
-          s.className = cls;
-          s.textContent = t;
-          // The whole text on hover, where a column cuts it short.
-          if (cls === 'rank-nick' || cls === 'rank-title') s.title = t;
-          if (cls === 'rank-title' && t) { s.classList.add(...titleClasses(t)); zoomable(s, t, t); }
-          // The runner in the costume they wear, before their name.
-          if (cls === 'rank-nick') s.prepend(runnerPicture(r.costume));
-          // The badge, left of the title: the achievement's stat on its rarity's colour.
-          const badge = cls === 'rank-badge' ? achievementById(r.badge) : null;
-          if (badge) {
-            s.classList.add('ach-badge', `r${achievementRank(badge.id)}`);
-            s.replaceChildren(statIcon(badge.stat));
-            s.title = `대표 도전과제: ${badge.name}`;
-          }
-          row.append(s);
-        }
-        return row;
-      });
+      const rows = b.top.map((r) => boardRow(r, `${num(r.score)}점`, `${num(r.distance)}m`, !!tied));
       this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note('이번 주 기록이 아직 없습니다. 첫 주자가 되어 보세요!')], true);
       mine.textContent = b.mine ? `내 순위 ${b.mine.rank === null ? '1000위 밖' : `${b.mine.rank}위`} · ${num(b.mine.score)}점`
         : this.signedIn ? '이번 주 내 기록이 없습니다.' : '로그인하고 달리면 순위에 오릅니다.';
@@ -460,20 +473,7 @@ export class OnlineScreens {
       const b = await this.online.mapLeaders();
       if (ticket !== this.ticket || this.boardKind !== 'maps') return;
       const tied = tieBoard(b.top, `${num(b.top[0]?.firsts ?? 0)}개 맵 1등`);
-      const rows = b.top.map((r) => {
-        const row = document.createElement('div');
-        row.className = r.mine ? 'rank time leader me' : 'rank time leader';
-        if (tied && r.rank === 1) row.classList.add('tied');
-        if (r.rank <= 3) row.dataset.top = String(r.rank);
-        for (const [cls, t] of [['rank-place', String(r.rank)], ['rank-nick', r.nickname], ['rank-record', `${num(r.firsts)}개 맵 1등`]] as const) {
-          const s = document.createElement('span');
-          s.className = cls;
-          s.textContent = t;
-          if (cls === 'rank-nick') { s.title = t; s.prepend(runnerPicture(r.costume)); }
-          row.append(s);
-        }
-        return row;
-      });
+      const rows = b.top.map((r) => boardRow(r, `1등 ${num(r.firsts)}개`, '', !!tied));
       info.textContent = `공유 맵 ${num(b.maps)}개 · 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.`;
       this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note('아직 1등 기록이 있는 맵이 없어요.')], true);
       mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${num(b.mine.firsts)}개 맵 1등` : this.signedIn ? '아직 1등인 맵이 없어요. 도전해 보세요!' : '로그인하고 맵을 완주하면 순위에 올라요.';
@@ -499,6 +499,7 @@ export class OnlineScreens {
 
   openTimes(id: string): void {
     this.timesOf = id;
+    void this.refreshSocial();
     this.older = false;
     this.versions = null;
     this.versionAt = 0;
@@ -506,6 +507,46 @@ export class OnlineScreens {
     this.timePages.set([note('불러오는 중입니다.')]);
     $('mt-mine').textContent = '';
     void this.refreshTimes();
+  }
+
+  /** Likes and the report button of the map whose times are shown. */
+  private async refreshSocial(): Promise<void> {
+    const id = this.timesOf, box = $('mt-social'), like = $('mt-like') as HTMLButtonElement, report = $('mt-report') as HTMLButtonElement;
+    box.hidden = true;
+    const s = this.online && id ? await this.online.mapSocial(id).catch(() => null) : null;
+    if (!s || id !== this.timesOf) return;
+    box.hidden = false;
+    like.textContent = `${s.liked ? '♥' : '♡'} 좋아요 ${num(s.likes)}`;
+    like.setAttribute('aria-pressed', String(s.liked));
+    // Only another player's map, and only signed in.
+    const can = this.signedIn && !s.mine;
+    like.disabled = !can;
+    like.title = s.mine ? '내 맵이에요' : this.signedIn ? '' : '로그인하면 좋아요를 누를 수 있어요';
+    report.hidden = s.mine;
+    report.disabled = !can || s.reported;
+    report.textContent = s.reported ? '신고함' : '신고';
+  }
+  private async like(): Promise<void> {
+    const id = this.timesOf, b = $('mt-like') as HTMLButtonElement;
+    if (!id || !this.online || b.disabled) return;
+    b.disabled = true;
+    try { await this.online.likeMap(id); } catch (e) { $('mt-mine').textContent = errorText(e); }
+    await this.refreshSocial();
+  }
+  private async report(): Promise<void> {
+    const id = this.timesOf, b = $('mt-report') as HTMLButtonElement;
+    if (!id || !this.online || b.disabled) return;
+    // A second press within three seconds sends it.
+    if (!b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = '정말 신고';
+      setTimeout(() => { delete b.dataset.sure; if (b.textContent === '정말 신고') b.textContent = '신고'; }, 3000);
+      return;
+    }
+    delete b.dataset.sure;
+    b.disabled = true;
+    try { await this.online.reportMap(id); $('mt-mine').textContent = '신고했어요. 관리자가 확인할게요.'; } catch (e) { $('mt-mine').textContent = errorText(e); }
+    await this.refreshSocial();
   }
 
   async refreshTimes(): Promise<void> {
@@ -569,7 +610,12 @@ export class OnlineScreens {
     this.closeName();
     $('shared-order').hidden = !this.online;
     $('shared-order').textContent = ORDER_NAMES[this.order];
+    $('map-find').hidden = !this.online;
+    $('map-find-clear').hidden = !this.finding;
+    // The order button means nothing over search results.
+    ($('shared-order') as HTMLButtonElement).disabled = !!this.finding;
     this.shelf();
+    void this.quota();
     this.sharedPages.more = null;
     if (!this.online) {
       this.sharedPages.set([note(this.connecting ? '온라인에 연결하는 중입니다.' : '온라인 공유는 준비하고 있습니다. 맵 파일을 내려받아 주고받을 수 있어요.')]);
@@ -579,6 +625,7 @@ export class OnlineScreens {
     // The latest view has this week's most played over the newest maps; every view is shown a page at a time, and
     // turning past the last page read fetches more.
     this.sharedPages.set([note('불러오는 중입니다.')]);
+    if (this.finding) { await this.found(ticket); return; }
     if (this.order !== 'new') { this.sharedItems = []; await this.page(null, ticket); return; }
     this.latest = emptyLatest();
     try {
@@ -629,7 +676,7 @@ export class OnlineScreens {
     };
     const top = [...s.featured].sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0)).map(card);
     const feed = this.feed().map(card);
-    const items = [...(top.length ? [heading('이번 주 인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
+    const items = [...(top.length ? [heading('인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
     this.sharedItems = items;
     this.sharedPages.more = s.done ? null : async () => {
       try {
@@ -654,7 +701,7 @@ export class OnlineScreens {
       }
       this.sharedItems = items;
       this.sharedPages.more = r.isDone ? null : () => this.page(r.continueCursor, ticket);
-      const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : '아직 공유된 맵이 없습니다.';
+      const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : this.order === 'liked' ? '아직 좋아요를 받은 맵이 없어요.' : '아직 공유된 맵이 없습니다.';
       this.sharedPages.set(items.length ? items : [note(empty)], cursor !== null);
     } catch (e) {
       if (ticket !== this.mapTicket) return;
@@ -663,6 +710,36 @@ export class OnlineScreens {
   }
 
   private tell(text: string): void { $('maps-msg').textContent = text; }
+
+  /** The search asked, or null when the list is the ordinary one. */
+  private get finding(): { text: string; tier: MapTierName | null } | null {
+    const text = ($('map-find-text') as HTMLInputElement).value.trim(), tier = ($('map-find-tier') as HTMLSelectElement).value as MapTierName | '';
+    return text || tier ? { text, tier: tier || null } : null;
+  }
+  /** The maps the search finds, newest first, on pages of their own. */
+  private async found(ticket: number): Promise<void> {
+    const f = this.finding!;
+    try {
+      const r = await this.online!.findMaps(f.text, f.tier);
+      if (ticket !== this.mapTicket) return;
+      const best = new Set(r.bestIds ?? []), hot = new Set(r.hotIds ?? []);
+      const items = r.page.map((m) => {
+        const el = this.card(m);
+        markBadge(el, best.has(m.id) ? 'best' : hot.has(m.id) ? 'hot' : null);
+        return el;
+      });
+      this.sharedItems = items;
+      this.sharedPages.set(items.length ? [heading(`찾은 맵 ${items.length}${items.length >= 40 ? '+' : ''}개`), ...items] : [note('찾는 맵이 없어요.')]);
+    } catch (e) { if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]); }
+  }
+
+  /** How many new maps the player may still share today, by the shelf. */
+  private async quota(): Promise<void> {
+    const box = $('share-left');
+    const q = this.online && this.signedIn ? await this.online.shareQuota().catch(() => null) : null;
+    box.hidden = !q;
+    if (q) { box.textContent = `오늘 남은 공유 ${q.left}/${q.max}`; box.classList.toggle('none', q.left === 0); }
+  }
 
   /** The shared map being renamed. */
   private naming = '';

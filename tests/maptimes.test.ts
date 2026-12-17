@@ -6,8 +6,9 @@ import schema from '../convex/schema';
 import { Bot } from '../src/bot';
 import { Game } from '../src/game';
 import { timeOf } from '../src/mapreplay';
-import { buildCourse, PRACTICE, serializeMap, type GameMap } from '../src/maps';
+import { buildCourse, PRACTICE, type GameMap } from '../src/maps';
 import { Recorder, SIM_VERSION } from '../src/replay';
+import { share } from './share';
 
 // Real sign-in is in auth.test.ts: here the caller's identity names the user row.
 vi.mock('@convex-dev/auth/server', async (original) => ({
@@ -27,7 +28,8 @@ async function setup() {
     return { id, as: t.withIdentity({ subject: id }) };
   };
   const a = await player('에이'), b = await player('비이');
-  const mapId = await a.as.mutation(api.maps.publish, { json: serializeMap(PRACTICE) });
+  const mapId = await share(a.as, PRACTICE);
+  clock = Date.now();
   return { t, a, b, mapId };
 }
 /** The bot's run of a map, to wherever it ends. */
@@ -50,8 +52,10 @@ describe('map times', () => {
     later(run.ms + 1000);
     expect(await b.as.action(api.maptimes.finish, { runId, replay: run.text })).toEqual({ timeMs: run.ms, best: true });
     await expect(b.as.action(api.maptimes.finish, { runId, replay: run.text })).rejects.toThrow('이미 제출');
-    expect((await b.as.query(api.maptimes.board, { mapId }))!.mine).toEqual({ rank: 1, timeMs: run.ms });
-    expect((await t.query(api.maptimes.board, { mapId }))!.top).toEqual([{ rank: 1, nickname: '비이', timeMs: run.ms, mine: false }]);
+    expect((await b.as.query(api.maptimes.board, { mapId }))!.mine).toMatchObject({ rank: 1, timeMs: run.ms });
+    expect((await t.query(api.maptimes.board, { mapId }))!.top).toMatchObject([{ rank: 1, nickname: '비이', timeMs: run.ms, mine: false }]);
+    // The map keeps who holds its first place.
+    expect((await t.run((ctx) => ctx.db.get(mapId)))!.holderId).toBe(b.id);
     expect((await a.as.query(api.maps.list, { order: 'new', paginationOpts: { numItems: 10, cursor: null } })).page[0]).toMatchObject({ best: run.ms, bestTied: 1 });
   });
 
@@ -76,13 +80,15 @@ describe('map times', () => {
     later(5000);
     const flat = structuredClone(PRACTICE);
     flat.title = '다른 맵';
-    const other = await a.as.mutation(api.maps.publish, { json: serializeMap(flat) });
+    const other = await share(a.as, flat);
+    clock = Date.now();
     const { runId } = await b.as.mutation(api.maptimes.start, { mapId, version: SIM_VERSION });
     // The map changes while the run is under way: the run still belongs to what was played.
     later(5000);
     const changed = structuredClone(PRACTICE);
     changed.pace.base += 1;
-    await a.as.mutation(api.maps.update, { id: mapId, json: serializeMap(changed) });
+    await share(a.as, changed, mapId);
+    clock = Date.now();
     later(run.ms + 1000);
     await b.as.action(api.maptimes.finish, { runId, replay: run.text });
     expect((await t.query(api.maptimes.board, { mapId }))!.top).toEqual([]);

@@ -105,6 +105,8 @@ export function connect(url: string): Online {
       logs: (cursor) => client.query(api.admin.logs, { paginationOpts: { numItems: 30, cursor } }),
       adjustCoins: (id, delta) => write(() => client.mutation(api.admin.adjustCoins, { id: uid(id), delta })),
       revokeCostume: (id, costume, refund) => write(() => client.mutation(api.admin.revokeCostume, { id: uid(id), costume, refund })),
+      reportedMaps: () => client.query(api.admin.reportedMaps, {}),
+      removeMap: async (id) => { await write(() => client.mutation(api.admin.removeMap, { id: id as Id<'maps'> })); },
     },
     pending: () => pending > 0,
     account: () => account,
@@ -146,5 +148,10 @@ export function connect(url: string): Online {
     shareFinish: (runId, replay) => write(() => client.action(api.maps.shareFinish, { runId: runId as Id<'mapShares'>, replay })),
     renameMap: (id, title) => write(() => client.mutation(api.maps.rename, { id: id as Id<'maps'>, title })),
     removeMap: async (id) => { await write(() => client.mutation(api.maps.remove, { id: id as Id<'maps'> })); },
+    findMaps: async (text, tier) => ({ ...(await client.query(api.maps.find, { text, ...(tier ? { tier } : {}) })), isDone: true, continueCursor: '' }),
+    mapSocial: (id) => client.query(api.maps.social, { id: id as Id<'maps'> }),
+    likeMap: (id) => write(() => client.mutation(api.maps.like, { id: id as Id<'maps'> })),
+    reportMap: async (id) => { await write(() => client.mutation(api.maps.report, { id: id as Id<'maps'> })); },
+    shareQuota: () => client.query(api.maps.shareQuota, {}),
   };
 }
