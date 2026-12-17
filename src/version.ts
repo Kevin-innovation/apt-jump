@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.12.1', date: '2026-12-17', title: '맵 카드 난이도 칸 잘림 수정',
+    notes: [
+      '맵 카드의 난이도 칸(극악 · 보통 …)이 「이번 주」 수와 겹쳐 잘리던 문제를 고쳤어요. 이제 어떤 화면 폭에서도 끝까지 보여요',
+      '카드 한 줄을 넓게 쓰려고 완주율 막대는 빼고 % 와 난이도 색으로 보여 줘요. 「이번 주」는 「주간」으로 줄였어요',
+      '맵 찾기 입력칸과 버튼을 게임 화면과 같은 모양으로',
+    ],
+  },
+  {
     version: '3.12.0', date: '2026-12-17', title: '맵 찾기 · 좋아요 · 제작자 보상 · 명예 칭호',
     notes: [
       '유저 맵 찾기: 맵 이름이나 제작자로 찾고, 난이도(쉬움~극악)로 거를 수 있어요',

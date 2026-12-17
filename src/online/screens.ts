@@ -108,7 +108,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   row.className = 'map-stats';
   row.title = '3.7.1부터 센 값이에요';
   const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
-  if (m.weekStarts) parts.push(['week', `이번 주 ${num(m.weekStarts)}`]);
+  if (m.weekStarts) parts.push(['week', `주간 ${num(m.weekStarts)}`]);
   if (m.likes) parts.push(['likes', `♥ ${num(m.likes)}`]);
   for (const [cls, text] of parts) {
     const s = document.createElement('span');

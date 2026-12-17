@@ -999,3 +999,10 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps .map-find input, #maps .map-find select { min-height: 36px; padding: 0 .6em; font: inherit; color: #f4f1f8; background: #1a1230; border: 2px solid #7a68b8; }
 #maps .map-find button { min-height: 36px; padding: 0 1em; color: #f4f1f8; background: #3a2c6a; border: 2px solid #7a68b8; }
 #maps .map-find :focus-visible { outline: 3px solid #7dfff0; outline-offset: 1px; }
+/* The rate and its tier tag always show whole: the counts on the left give way when a row is full. */
+#maps #shared-list .card .map-stats > span:not(.rate) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#maps #shared-list .card .map-stats > .rate { flex: none; }
+#maps #shared-list .card .map-stats > .likes { flex-shrink: 2; }
+#maps #shared-list .card .map-stats > .week { flex-shrink: 3; }
+/* The % and the tier's colour say what the bar did: without it the counts keep their room. */
+#maps #shared-list .map-stats .meter { display: none; }
