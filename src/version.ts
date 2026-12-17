@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.5', date: '2026-12-17', title: '첫 화면 너비 맞춤',
+    notes: [
+      '첫 화면의 패치노트 · 오늘의 미션 · 오늘의 도전 · 알림부터 아래 버튼까지 모두 같은 너비로 줄을 맞췄어요',
+    ],
+  },
+  {
     version: '3.22.4', date: '2026-12-17', title: '제작 등급 안내 팝업',
     notes: [
       '순위 · 제작자 탭의 긴 설명을 한 줄로 줄이고, 「등급 안내」 버튼을 누르면 점수 얻는 법과 등급표가 팝업으로 떠요',
