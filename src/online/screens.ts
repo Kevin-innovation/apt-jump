@@ -1,4 +1,4 @@
-import { GRADES, gradeLine, gradeOf, MAKER_POINTS } from '../maker';
+import { GRADE_STEPS, GRADES, gradeLine, gradeOf, MAKER_GUIDE } from '../maker';
 import { cleanUsername, PASSWORD_MAX, PASSWORD_MIN } from '../username';
 import { cleanNickname } from '../nickname';
 import { titleClasses, zoomable } from '../title-style';
@@ -326,7 +326,7 @@ export class OnlineScreens {
     const online = this.online, ticket = ++this.newTicket;
     if (!online) return;
     // Today's challenge on the title: how many of the two picks the player has cleared.
-    void online.mapPicks().then((p) => {
+    void Promise.resolve().then(() => online.mapPicks()).then((p) => {
       const chip = $('pick-chip'), all = [p.day, p.week].filter((x) => x !== null);
       chip.hidden = !all.length;
       chip.textContent = `오늘의 도전 ${all.filter((x) => x.cleared).length}/${all.length}`;
@@ -534,13 +534,18 @@ export class OnlineScreens {
   /** Makers by their points: other players' clears, hearts, featuring and picks of their maps. */
   private async refreshMakers(): Promise<void> {
     const mine = $('rank-mine');
-    $('rank-reset').textContent = `다른 사람의 완주 +${MAKER_POINTS.clear} · 하트 +${MAKER_POINTS.heart} · 오늘의 도전 +${MAKER_POINTS.pick} · 추천 +${MAKER_POINTS.feature[1]} · 명예 +${MAKER_POINTS.feature[2]}. 등급이 오르면 코인을 드려요.`;
+    $('rank-reset').textContent = `${MAKER_GUIDE}점으로 제작 점수가 쌓여요. 등급: ${GRADE_STEPS}`;
     if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
     const ticket = ++this.ticket;
     try {
       const b = await this.online.mapLeaders('points');
       if (ticket !== this.ticket || this.boardKind !== 'makers') return;
-      const rows = b.top.map((r) => boardRow(r, `${num(r.firsts)}점`, GRADES[gradeOf(r.firsts)]!.name, false));
+      const rows = b.top.map((r) => {
+        const row = boardRow(r, `${num(r.firsts)}점`, GRADES[gradeOf(r.firsts)]!.name, false), tag = row.querySelector<HTMLElement>('.rank-distance');
+        // The grade: what it means, on hover.
+        if (tag) tag.title = `제작 등급 · ${GRADE_STEPS}`;
+        return row;
+      });
       this.rankPages.set(rows.length ? rows : [note('아직 제작 점수가 있는 제작자가 없어요.')], true);
       mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${num(b.mine.firsts)}점 · ${gradeLine(b.mine.firsts)}`
         : this.signedIn ? '맵을 공유하고 다른 사람이 완주하면 점수가 쌓여요.' : '로그인하고 맵을 공유하면 제작 순위에 올라요.';

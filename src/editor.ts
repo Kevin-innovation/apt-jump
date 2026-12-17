@@ -1,7 +1,7 @@
 import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawGate, drawOrb, drawPad, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoute, drawScaffold, drawSpikes, drawTank } from './art';
 import { POWER_KINDS, POWER_TEXT, type PowerKind } from './items';
 import {
-  buildCourse, checkMap, cleanTitle, ITEM_NAMES, ITEM_TYPES, LIMITS, LINE_W, onFloor, segmentStarts, UNIT, maxTestStart,
+  buildCourse, checkMap, cleanTitle, readMap, ITEM_NAMES, LIMITS, LINE_W, onFloor, segmentStarts, UNIT, maxTestStart,
   type GameMap, type ItemType, type MapProblem, type Segment, type TestStart,
 } from './maps';
 import { makeSprites, type Sprites } from './sprites';
@@ -11,10 +11,43 @@ type Tool = 'select' | 'erase' | 'start' | ItemType;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v));
 const GUIDE_MS = 7000;
-const TOOLS: Tool[] = ['select', 'erase', 'start', ...ITEM_TYPES];
+/** The palette in groups, each under its name: editing first, then what the runner meets, by what it does. */
+const GROUPS: readonly { name: string; tools: readonly Tool[] }[] = [
+  { name: '편집', tools: ['select', 'erase', 'start'] },
+  { name: '보상', tools: ['coin', 'gold', 'diamond', 'secret'] },
+  { name: '장애물', tools: ['ac', 'tank', 'box', 'bar', 'spike'] },
+  { name: '방해꾼', tools: ['drone', 'pigeon'] },
+  { name: '점프 · 가속', tools: ['ring', 'pinkring', 'bluering', 'pad', 'pinkpad', 'line', 'puddle'] },
+  { name: '속도 포털', tools: ['slowgate', 'normalgate', 'fastgate'] },
+  { name: '아이템', tools: [...POWER_KINDS] },
+];
+/** Keys that pick a tool. */
+const KEYS: Partial<Record<Tool, string>> = { select: 'V', erase: 'E', start: 'S' };
+/** What each thing is, for the card that shows while a tool is pointed at. */
+const ABOUT: Record<Tool, string> = {
+  ...POWER_TEXT,
+  select: '구간을 눌러 고르고, 놓인 물체는 끌어서 옮겨요. 빈 곳을 끌면 화면이 움직여요 · [ ] 이전/다음 구간 · Ctrl+D 구간 복제',
+  erase: '누른 곳에서 가장 가까운 물체를 지워요',
+  start: '테스트를 이 자리에서 시작해요. 맵에는 저장되지 않아요',
+  coin: '1코인 · 10점', gold: '5코인 · 50점', diamond: '20코인. 높이 15칸쯤이면 2단 점프로 닿아요',
+  secret: '맵당 3개까지. 먹고 완주하면 모은 것으로 쳐서 코인 100씩 (처음 한 번)',
+  ac: '밟으면 부서지며 튀어 올라요. 옆으로 부딪히면 비틀거려요', tank: '높은 장애물. 위에 올라서면 위험 보너스',
+  box: '↓ 슬라이드로 부수고 지나가요. 밟아도 부서져요', bar: '위에서 내려오는 배관. ↓ 슬라이드로 밑을 지나가요',
+  spike: '닿으면 바로 끝나요 (안전모도 못 막음). 점프로 넘으세요',
+  drone: '위아래로 떠다녀요. 위에서 밟으면 60점', pigeon: '옥상 위를 걸어와요. 밟으면 50점',
+  ring: '공중에서 닿은 채 점프하면 높이 뛰어요. 2단 점프는 아껴지고 콤보 +1',
+  pinkring: '공중에서 닿은 채 점프하면 짧게 뛰어요. 콤보 +1', bluering: '공중에서 닿은 채 점프하면 아래로 내리꽂혀요. 콤보 +1',
+  pad: '밟고 지나가면 저절로 높이 튀어 올라요', pinkpad: '밟고 지나가면 저절로 낮게 튀어 올라요',
+  line: '탄력 있는 빨랫줄. 위에서 점프하면 더 높이 뛰어요', puddle: '↓ 슬라이드로 지나가면 물보라 가속 + 콤보',
+  slowgate: '지나가면 속도 ×0.8. 다른 포털을 지날 때까지 유지', normalgate: '지나가면 원래 속도(×1)로 돌아와요',
+  fastgate: '지나가면 속도 ×1.3. 다른 포털을 지날 때까지 유지',
+};
+const DRAFT_KEY = 'apt-jump-editor-draft';
+/** How long an unsaved draft is kept. */
+const DRAFT_DAYS = 14;
 const HELP: Record<Tool, string> = {
   ...POWER_TEXT,
-  select: '구간을 눌러 선택, 끌어서 이동', erase: '지울 물체를 누르세요',
+  select: '구간을 누르면 선택 · 물체를 끌면 옮기기 · 빈 곳을 끌면 화면 이동', erase: '지울 물체를 누르세요',
   start: '건물 · 발판을 누르면 「테스트」가 거기서 시작해요 (맵에는 저장되지 않아요)',
   coin: '놓을 자리를 누르세요', gold: '놓을 자리를 누르세요', diamond: '높이 120px(15칸)쯤이면 2단 점프로 닿습니다',
   ac: '놓을 자리를 누르세요', tank: '놓을 자리를 누르세요', line: '놓을 자리를 누르세요',
@@ -62,11 +95,21 @@ function pixels(rows: string[]): HTMLCanvasElement {
   return c;
 }
 const problemKey = (p: MapProblem) => `${p.segment}:${p.text}`;
+const toolName = (t: Tool) => t === 'select' ? '선택' : t === 'erase' ? '지우개' : t === 'start' ? '시작 위치' : ITEM_NAMES[t];
 
 export class Editor {
   map!: GameMap;
   id: string | null = null;
-  dirty = false;
+  private unsaved = false;
+  /** Changes not on the shelf yet. While there are any, the work is also kept as a draft that survives a closed tab. */
+  get dirty(): boolean { return this.unsaved; }
+  set dirty(v: boolean) {
+    this.unsaved = v;
+    try {
+      if (v) localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: this.id, map: this.map, at: Date.now() }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch { /* storage full or blocked: the draft is only a safety net */ }
+  }
   private selected = 0;
   private tool: Tool = 'select';
   private problems: MapProblem[] = [];
@@ -78,7 +121,7 @@ export class Editor {
   private el = $('ed-canvas') as HTMLCanvasElement;
   private g = this.el.getContext('2d')!;
   private sprites: Sprites = makeSprites();
-  private drag: { id: number; x: number; cam: number; moved: boolean } | null = null;
+  private drag: { id: number; x: number; cam: number; moved: boolean; item: { seg: number; k: number; before: string } | null } | null = null;
   private course!: ReturnType<typeof buildCourse>;
   private toastTimer = 0;
   /** Where the next test run begins, or null for the map's own start. Kept only while this map is being edited. */
@@ -86,6 +129,43 @@ export class Editor {
   /** Until when the guidance on entering stays, whatever edits would otherwise clear. */
   private guideUntil = 0;
   private known = new Set<string>();
+
+  private toolButton(tool: Tool): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tool = tool;
+    const name = document.createElement('span');
+    name.textContent = toolName(tool);
+    b.setAttribute('aria-label', `${toolName(tool)}: ${ABOUT[tool]}`);
+    b.append(this.icon(tool), name);
+    b.addEventListener('click', () => { this.tool = tool; this.refresh(); });
+    // A card with the picture, the name and what it does, over the palette while pointed at (or focused).
+    const show = () => this.tip(b, tool);
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(); });
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(); });
+    b.addEventListener('pointerleave', () => this.untip());
+    b.addEventListener('blur', () => this.untip());
+    return b;
+  }
+  private tip(b: HTMLElement, tool: Tool): void {
+    const card = $('ed-tip'), r = b.getBoundingClientRect();
+    const head = document.createElement('div');
+    head.className = 'tip-head';
+    const name = document.createElement('b');
+    name.textContent = toolName(tool);
+    head.append(this.icon(tool), name);
+    if (KEYS[tool]) { const k = document.createElement('kbd'); k.textContent = KEYS[tool]!; head.append(k); }
+    const text = document.createElement('p');
+    text.textContent = ABOUT[tool];
+    card.replaceChildren(head, text);
+    card.hidden = false;
+    // Above the button, kept on screen; below it when there is no room above.
+    const w = card.offsetWidth, hgt = card.offsetHeight;
+    const x = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+    const y = r.top - hgt - 8 >= 6 ? r.top - hgt - 8 : r.bottom + 8;
+    card.style.left = `${Math.round(x)}px`; card.style.top = `${Math.round(y)}px`;
+  }
+  private untip(): void { $('ed-tip').hidden = true; }
 
   /** The thing itself, as the game draws it, for a tool's button. */
   private icon(tool: Tool): HTMLCanvasElement {
@@ -127,16 +207,16 @@ export class Editor {
   }
 
   constructor() {
-    for (const tool of TOOLS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.tool = tool;
-      const name = document.createElement('span');
-      name.textContent = tool === 'select' ? '선택' : tool === 'erase' ? '지우개' : tool === 'start' ? '시작 위치' : ITEM_NAMES[tool];
-      b.title = name.textContent;
-      b.append(this.icon(tool), name);
-      b.addEventListener('click', () => { this.tool = tool; this.refresh(); });
-      $('ed-tools').append(b);
+    for (const group of GROUPS) {
+      const set = document.createElement('div'), h = document.createElement('h4'), row = document.createElement('div');
+      set.className = 'tool-set';
+      set.setAttribute('role', 'group');
+      set.setAttribute('aria-label', group.name);
+      h.textContent = group.name;
+      row.className = 'tool-row';
+      row.append(...group.tools.map((t) => this.toolButton(t)));
+      set.append(h, row);
+      $('ed-tools').append(set);
     }
     document.querySelectorAll<HTMLButtonElement>('[data-ed]').forEach((b) => b.addEventListener('click', () => this.command(b.dataset.ed!)));
     // A little picture for each control of the form; its label goes in a span, so it can change without losing it.
@@ -160,6 +240,17 @@ export class Editor {
       if ((e.target as HTMLElement | null)?.matches?.('input[type=text], input:not([type]), textarea')) return;
       e.preventDefault();
       this.command(e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo');
+    });
+    // Single keys pick tools and segments; Ctrl/⌘+D copies the segment. Never while typing.
+    addEventListener('keydown', (e) => {
+      if ($('editor').hidden || e.altKey || (e.target as HTMLElement | null)?.matches?.('input, textarea')) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.code === 'KeyD') { e.preventDefault(); this.command('copy'); return; }
+      if (mod) return;
+      const pick = ({ KeyV: 'select', KeyE: 'erase', KeyS: 'start' } as const)[e.code as 'KeyV'];
+      if (pick) { this.tool = pick; this.refresh(); }
+      else if (e.code === 'BracketLeft' || e.code === 'PageUp') this.command('prev');
+      else if (e.code === 'BracketRight' || e.code === 'PageDown') this.command('next');
     });
     $('ed-issues').addEventListener('click',() => this.showProblems($('ed-problems').hidden === true));
     $('ed-start-reset').addEventListener('click', () => { this.start = null; this.refresh(); this.message('테스트를 처음부터 시작해요.'); });
@@ -188,20 +279,29 @@ export class Editor {
       if (this.drag) return;
       // Before a tap can select another segment, what is being typed goes to the one it was typed for.
       this.flush();
-      this.drag = { id: e.pointerId, x: e.clientX, cam: this.camX, moved: false };
+      // With the select tool, pressing on an item picks it up to move; anywhere else drags the view.
+      const hit = this.tool === 'select' ? this.itemAt(...this.at(e)) : null;
+      this.drag = { id: e.pointerId, x: e.clientX, cam: this.camX, moved: false, item: hit ? { ...hit, before: JSON.stringify(this.map) } : null };
       try { this.el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
     });
     this.el.addEventListener('pointermove', (e) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       const dx = e.clientX - d.x;
-      if (Math.abs(dx) > 8) d.moved = true;
+      if (Math.abs(dx) > 8 || (d.item && Math.abs(dx) > 2)) d.moved = true;
+      if (d.item) { if (d.moved || e.buttons) this.moveItem(d.item, ...this.at(e)); return; }
       if (d.moved) this.look(d.cam - dx / this.scale);
     });
     this.el.addEventListener('pointerup', (e) => {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = null;
+      if (d.item) {
+        // One move is one step to undo.
+        if (JSON.stringify(this.map) !== d.item.before) { this.undoStack.push(d.item.before); this.redoStack = []; this.dirty = true; this.refresh(); }
+        else this.select(d.item.seg, false);
+        return;
+      }
       if (!d.moved) {
         const b = this.el.getBoundingClientRect();
         this.tap((e.clientX - b.left) / this.scale + this.camX, (e.clientY - b.top) / this.scale + this.camY());
@@ -214,7 +314,7 @@ export class Editor {
   open(map: GameMap, id: string | null): void {
     this.map = structuredClone(map);
     this.id = id;
-    this.dirty = false;
+    this.unsaved = false;
     this.selected = 0;
     this.start = null;
     this.tool = 'select';
@@ -223,8 +323,23 @@ export class Editor {
     this.camX = -20;
     this.message('');
     this.known = new Set(checkMap(this.map).map(problemKey));
+    this.restoreDraft();
     this.refresh();
     this.showProblems(false);
+  }
+
+  /** Work on this map left unsaved (a closed tab, a crash) comes back, with the saved map one undo away. */
+  private restoreDraft(): void {
+    let draft: { id: string | null; map: unknown; at: number } | null = null;
+    try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return; }
+    if (!draft || draft.id !== this.id || Date.now() - draft.at > DRAFT_DAYS * 864e5) return;
+    const got = readMap(draft.map);
+    if (!got.map || JSON.stringify(got.map) === JSON.stringify(this.map)) return;
+    this.undoStack.push(JSON.stringify(this.map));
+    this.map = got.map;
+    this.unsaved = true;
+    this.guideUntil = 0;
+    this.message('저장하지 않은 작업을 불러왔어요. 「되돌리기」를 누르면 저장된 맵으로 돌아가요.', false, 6000);
   }
 
   get valid(): boolean { return this.problems.length === 0; }
@@ -356,6 +471,27 @@ export class Editor {
     this.refresh();
   }
 
+  /** The item nearest a point of the map, within reach: its segment and place in that segment's list. */
+  private itemAt(px: number, py: number): { seg: number; k: number } | null {
+    const starts = segmentStarts(this.map);
+    let best: { seg: number; k: number } | null = null, near = 26;
+    this.map.segments.forEach((s, i) => {
+      const x0 = starts[i]! * UNIT, y0 = -s.h * UNIT;
+      if (px < x0 - 40 || px > x0 + (s.w + s.gap) * UNIT + 40) return;
+      s.items.forEach((it, k) => {
+        const wide = it.t === 'tank' ? 18 : it.t === 'line' ? 20 : it.t === 'coin' || it.t === 'gold' || it.t === 'diamond' ? 0 : 8;
+        const d = Math.hypot(Math.max(0, Math.abs(x0 + it.x * UNIT + wide - px) - wide), y0 - (onFloor(it.t) ? 10 : it.y * UNIT) - py);
+        if (d < near) { near = d; best = { seg: i, k }; }
+      });
+    });
+    return best;
+  }
+  /** Map coordinates of a pointer on the canvas. */
+  private at(e: PointerEvent): [number, number] {
+    const b = this.el.getBoundingClientRect();
+    return [(e.clientX - b.left) / this.scale + this.camX, (e.clientY - b.top) / this.scale + this.camY()];
+  }
+
   private tap(px: number, py: number): void {
     const starts = segmentStarts(this.map);
     const ux = px / UNIT;
@@ -363,7 +499,7 @@ export class Editor {
     if (i < 0) i = ux < 0 ? 0 : this.map.segments.length - 1;
     if (this.tool === 'select') { this.select(i, false); return; }
     const s = this.map.segments[i]!;
-    const x0 = starts[i]! * UNIT, y0 = -s.h * UNIT;
+    const y0 = -s.h * UNIT;
     if (this.tool === 'start') {
       this.start = { segment: i, x: clamp(Math.round(ux - starts[i]!), [0, maxTestStart(this.map, i)]) };
       this.selected = i;
@@ -372,13 +508,8 @@ export class Editor {
       return;
     }
     if (this.tool === 'erase') {
-      let best = -1, near = 26;
-      s.items.forEach((it, k) => {
-        const wide = it.t === 'tank' ? 18 : it.t === 'line' ? 20 : it.t === 'coin' || it.t === 'gold' || it.t === 'diamond' ? 0 : 8;
-        const d = Math.hypot(Math.max(0, Math.abs(x0 + it.x * UNIT + wide - px) - wide), y0 - (onFloor(it.t) ? 10 : it.y * UNIT) - py);
-        if (d < near) { near = d; best = k; }
-      });
-      if (best >= 0) this.edit(() => { s.items.splice(best, 1); this.selected = i; });
+      const hit = this.itemAt(px, py);
+      if (hit) this.edit((m) => { m.segments[hit.seg]!.items.splice(hit.k, 1); this.selected = hit.seg; });
       return;
     }
     const t = this.tool;
@@ -387,6 +518,18 @@ export class Editor {
     let y = onFloor(t) ? 0 : clamp(Math.round((y0 - py) / UNIT), LIMITS.itemY);
     x = clamp(x, [0, s.w + s.gap]);
     this.edit(() => { s.items.push({ t, x, y }); this.selected = i; });
+  }
+
+  /** Moves a picked-up item to a point, on its own segment and in its range, a whole unit at a time. */
+  private moveItem(item: { seg: number; k: number }, px: number, py: number): void {
+    const s = this.map.segments[item.seg], it = s?.items[item.k];
+    if (!s || !it) return;
+    const x0 = segmentStarts(this.map)[item.seg]! * UNIT, y0 = -s.h * UNIT;
+    const x = clamp(Math.round((px - x0) / UNIT), [0, s.w + s.gap]), y = onFloor(it.t) ? 0 : clamp(Math.round((y0 - py) / UNIT), LIMITS.itemY);
+    if (x === it.x && y === it.y) return;
+    it.x = x; it.y = y;
+    this.selected = item.seg;
+    this.refresh();
   }
 
   // ---- View --------------------------------------------------------------
