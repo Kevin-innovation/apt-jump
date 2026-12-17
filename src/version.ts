@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.17.1', date: '2026-12-17', title: '프로필 숫자 8칸',
+    notes: [
+      '프로필에 달린 판, 칭호, 보낸 하트가 더해져 숫자 8칸이 빈칸 없이 PC는 4칸 두 줄, 휴대폰은 2칸 네 줄로 놓여요',
+    ],
+  },
+  {
     version: '3.17.0', date: '2026-12-17', title: '달리기 효과·이름 꾸미기 20종씩',
     notes: [
       '달리기 효과가 20종이 됐어요. 바람 줄기, 비눗방울, 낙엽, 눈송이, 벚꽃잎, 불꽃 질주, 하트 발자국, 음표 방울, 민트·황금 잔상, 축하 꽃가루, 네온 질주, 은하수가 새로 생겼어요',

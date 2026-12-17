@@ -5,6 +5,7 @@ import type { AchievementCatalog } from './achievementview';
 export interface Profile {
   nickname: string; costume: string; effect: string; deco: string; title: string | null; badge: string | null;
   week: { rank: number | null; score: number } | null; hearts: number; firsts: number; achievements: number; mine: boolean;
+  runs: number; given: number; titles: number;
   maps: { id: string; title: string; likes: number; plays: number; clears: number; segments: number }[];
 }
 export interface Notice { id: string; kind: string; text: string; at: number; read: boolean }
