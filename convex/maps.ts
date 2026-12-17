@@ -13,6 +13,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { isValidation } from './maptimes';
 import { requirePlayer, touch } from './users';
+import { awardHearts } from './achievements';
 
 export const MAPS_PER_PLAYER = 20;
 export const PAGE = 20;
@@ -222,7 +223,7 @@ export const rename = mutation({
 export async function takeDown(ctx: MutationCtx, m: Doc<'maps'>): Promise<void> {
   const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   if (week) await ctx.db.delete(week._id);
-  for (const table of ['mapLikes', 'mapReports'] as const)
+  for (const table of ['mapLikes', 'mapReports', 'mapPlays'] as const)
     for (const r of await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(1000)) await ctx.db.delete(r._id);
   await ctx.db.delete(m.bodyId);
   await ctx.db.delete(m._id);
@@ -253,9 +254,12 @@ export const like = mutation({
   handler: async (ctx, { id }) => {
     const { userId, map } = await others(ctx, id);
     const row = await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', userId)).unique();
+    // A heart is for a map one has played: taking one back never asks.
+    if (!row && !(await playedBy(ctx, id, userId))) throw new ConvexError('한 번 플레이한 맵에만 하트를 누를 수 있어요.');
     const likes = Math.max(0, (map.likes ?? 0) + (row ? -1 : 1));
     if (row) await ctx.db.delete(row._id); else await ctx.db.insert('mapLikes', { mapId: id, userId });
     await ctx.db.patch(id, { likes });
+    if (!row) { await awardHearts(ctx, map.ownerId); await awardHearts(ctx, userId); }
     return { liked: !row, likes };
   },
 });
@@ -274,15 +278,24 @@ export const report = mutation({
 });
 
 /** What the map's own screen shows besides its times: its likes and what the player has done about it. Open to guests. */
+/** The player has started a run of the map at least once. */
+export async function playedBy(ctx: QueryCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<boolean> {
+  return !!(await ctx.db.query('mapPlays').withIndex('by_map_user', (q) => q.eq('mapId', mapId).eq('userId', userId)).first());
+}
+/** Notes that the player has played the map, once. */
+export async function notePlay(ctx: MutationCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<void> {
+  if (!(await playedBy(ctx, mapId, userId))) await ctx.db.insert('mapPlays', { mapId, userId });
+}
+
 export const social = query({
   args: { id: v.id('maps') },
-  returns: v.union(v.null(), v.object({ likes: v.number(), liked: v.boolean(), reported: v.boolean(), mine: v.boolean() })),
+  returns: v.union(v.null(), v.object({ likes: v.number(), liked: v.boolean(), reported: v.boolean(), mine: v.boolean(), played: v.boolean() })),
   handler: async (ctx, { id }) => {
     const map = await ctx.db.get(id);
     if (!map) return null;
     const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
     const row = async (table: 'mapLikes' | 'mapReports') => !!me && !!(await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', me)).unique());
-    return { likes: map.likes ?? 0, liked: await row('mapLikes'), reported: await row('mapReports'), mine: map.ownerId === me };
+    return { likes: map.likes ?? 0, liked: await row('mapLikes'), reported: await row('mapReports'), mine: map.ownerId === me, played: !!me && (await playedBy(ctx, id, me)) };
   },
 });
 
@@ -377,12 +390,13 @@ async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotI
 async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
   const { holder: _, ...record } = await fastest(ctx, m);
   const liked = !!me && !!(await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', m._id).eq('userId', me as Id<'users'>)).unique());
+  const played = !!me && (await playedBy(ctx, m._id, me as Id<'users'>));
   const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   return {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
-    weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked,
+    weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked, played,
     ...record,
   };
 }
@@ -426,21 +440,58 @@ export const list = query({
  * as the cards name), most first; equal counts share a rank. Open to guests.
  */
 export const leaders = query({
-  args: {},
+  args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'))) },
   returns: v.object({
     maps: v.number(),
     top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
     mine: v.union(v.null(), v.object({ rank: v.number(), firsts: v.number() })),
   }),
-  handler: async (ctx) => {
+  handler: async (ctx, { by }) => {
     const me = await getAuthUserId(ctx);
-    const { maps, ranked } = await mapFirsts(ctx);
+    // `firsts` is the count the board goes by: first places, or hearts on the player's maps.
+    const { maps, ranked } = by === 'hearts' ? await mapHearts(ctx) : await mapFirsts(ctx);
     const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
       const u = await ctx.db.get(r.userId);
       return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
     }));
     const own = ranked.find((r) => r.userId === me);
     return { maps, top, mine: own ? { rank: own.rank, firsts: own.firsts } : null };
+  },
+});
+
+/** Makers by the hearts on all their shared maps, most first; equal counts share a rank. Makers without one aren't on it. */
+async function mapHearts(ctx: QueryCtx): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
+  const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
+  const counts = new Map<Id<'users'>, number>();
+  for (const m of maps) if (m.likes) counts.set(m.ownerId, (counts.get(m.ownerId) ?? 0) + m.likes);
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
+  return { maps: maps.length, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+}
+
+/**
+ * Run once by the operator with 3.14.0: who has played each map, from the times kept (finished runs) and the runs of
+ * the last day; then the heart goals every heart already reaches. Running it again adds nothing.
+ */
+export const backfillPlays = internalMutation({
+  args: {},
+  returns: v.object({ plays: v.number(), goals: v.number() }),
+  handler: async (ctx) => {
+    let plays = 0, goals = 0;
+    const seen = new Set<string>();
+    const note = async (mapId: Id<'maps'>, userId: Id<'users'>) => {
+      const key = `${mapId}:${userId}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (await playedBy(ctx, mapId, userId)) return;
+      await ctx.db.insert('mapPlays', { mapId, userId });
+      plays++;
+    };
+    for await (const t of ctx.db.query('mapTimes')) await note(t.mapId, t.userId);
+    for await (const r of ctx.db.query('mapRuns')) if (await ctx.db.get(r.mapId)) await note(r.mapId, r.userId);
+    const users = new Set<Id<'users'>>();
+    for await (const l of ctx.db.query('mapLikes')) { users.add(l.userId); const m = await ctx.db.get(l.mapId); if (m) users.add(m.ownerId); }
+    for (const u of users) goals += await awardHearts(ctx, u);
+    return { plays, goals };
   },
 });
 

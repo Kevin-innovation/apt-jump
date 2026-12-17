@@ -32,6 +32,7 @@ interface ProgressRow {
   runs: number; slides: number; stomps: number; perfects: number;
   maxScore: number; maxDistance: number; maxCombo: number;
 }
+const EMPTY: AchievementTotals = { runs: 0, score: 0, distance: 0, slides: 0, stomps: 0, maxCombo: 0, perfects: 0 };
 const totalsOf = (row: ProgressRow): AchievementTotals => ({
   runs: row.runs, slides: row.slides, stomps: row.stomps, perfects: row.perfects,
   score: row.maxScore, distance: row.maxDistance, maxCombo: row.maxCombo,
@@ -79,6 +80,26 @@ async function give(ctx: MutationCtx, userId: Id<'users'>, achievementId: string
   await ctx.db.insert('achievementUnlocks', { userId, achievementId, paid: true });
   await credit(ctx, userId, achievementReward(achievementId));
   await bump(ctx, countKey(achievementId), 1);
+}
+
+/** Hearts on the player's shared maps, and shared maps they have a heart on now. */
+export async function heartsOf(ctx: QueryCtx | MutationCtx, userId: Id<'users'>): Promise<{ hearts: number; given: number }> {
+  const maps = await ctx.db.query('maps').withIndex('by_owner', (q) => q.eq('ownerId', userId)).take(200);
+  const given = await ctx.db.query('mapLikes').withIndex('by_user', (q) => q.eq('userId', userId)).take(1000);
+  return { hearts: maps.reduce((n, m) => n + (m.likes ?? 0), 0), given: given.length };
+}
+
+/** Gives the heart goals the player's hearts reach now. A heart taken back never takes a goal away. How many new. */
+export async function awardHearts(ctx: MutationCtx, userId: Id<'users'>): Promise<number> {
+  const counts = await heartsOf(ctx, userId);
+  const have = new Set(await unlocksOf(ctx, userId));
+  let n = 0;
+  for (const a of ACHIEVEMENTS) {
+    if ((a.stat !== 'hearts' && a.stat !== 'given') || have.has(a.id) || counts[a.stat] < a.goal) continue;
+    await give(ctx, userId, a.id);
+    n++;
+  }
+  return n;
 }
 
 /** Gives an honour (an achievement no run reaches), once. Only the week's payout calls it. Whether it was new. */
@@ -129,7 +150,8 @@ export const catalog = query({
     ]);
     const have = new Set(unlocked);
     const earned = new Map(counts.map((c) => [c.key, c.count]));
-    const totals = row ? totalsOf(row) : null;
+    const hearts = eligible ? await heartsOf(ctx, id!) : null;
+    const totals = row || hearts ? { ...(row ? totalsOf(row) : EMPTY), ...hearts } : null;
     return {
       participants,
       achievements: ACHIEVEMENTS.map((a) => {

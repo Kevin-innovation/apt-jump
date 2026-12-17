@@ -32,9 +32,11 @@ type CatalogAchievement = AchievementCatalog['achievements'][number];
 type CatalogTitle = AchievementCatalog['titles'][number];
 type AchievementFilter = 'all' | 'locked' | 'unlocked';
 type AchievementTab = 'achievements' | 'titles';
-const STAT_NAMES: Record<AchievementStat, string> = {
-  runs: '달리기', score: '점수', distance: '거리', slides: '슬라이드', stomps: '밟기', maxCombo: '콤보', perfects: '퍼펙트', honor: '명예',
+/** The category row's places: hearts share honour's, so the row keeps its nine. */
+const STAT_NAMES: Partial<Record<AchievementStat, string>> = {
+  runs: '달리기', score: '점수', distance: '거리', slides: '슬라이드', stomps: '밟기', maxCombo: '콤보', perfects: '퍼펙트', honor: '하트·명예',
 };
+const categoryOf = (stat: AchievementStat | undefined): AchievementStat | undefined => (stat === 'hearts' || stat === 'given' ? 'honor' : stat);
 
 const el = (tag: string, cls = '', text = ''): HTMLElement => {
   const node = document.createElement(tag);
@@ -234,7 +236,7 @@ export class AchievementView {
     const done = (on: boolean) => (f: AchievementFilter) => f === 'all' || (f === 'unlocked' ? on : !on);
     if (this.tab === 'achievements') {
       const shown = data.achievements.filter((a) => done(a.unlocked)(this.filter)
-        && (this.stat === 'all' || ACHIEVEMENT_BY_ID.get(a.id)?.stat === this.stat));
+        && (this.stat === 'all' || categoryOf(ACHIEVEMENT_BY_ID.get(a.id)?.stat) === this.stat));
       this.paged('achievement-cards', 118, shown, (a) => this.achievementCard(a, data.participants), '해당하는 도전과제가 없어요.');
     } else {
       const shown = data.titles.filter((t) => done(t.unlocked)(this.titleFilter)
@@ -347,7 +349,7 @@ export class AchievementView {
     } else {
       choices.push({ label: '전체', count: tally(data.achievements), on: this.stat === 'all', pick: () => { this.stat = 'all'; } });
       for (const stat of Object.keys(STAT_NAMES) as AchievementStat[]) choices.push({
-        label: STAT_NAMES[stat], count: tally(data.achievements.filter((a) => ACHIEVEMENT_BY_ID.get(a.id)?.stat === stat)),
+        label: STAT_NAMES[stat]!, count: tally(data.achievements.filter((a) => categoryOf(ACHIEVEMENT_BY_ID.get(a.id)?.stat) === stat)),
         on: this.stat === stat, pick: () => { this.stat = stat; }, stat,
       });
     }

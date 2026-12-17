@@ -1,4 +1,4 @@
-import { HONORS, TITLES, TRANSCENDENT, type Title } from './achievements';
+import { HEART_TITLES, HONORS, TITLES, TRANSCENDENT, type Title } from './achievements';
 export { achievementRank } from './achievements';
 import './title-style.css';
 
@@ -25,6 +25,7 @@ const FIXED: Record<string, TitleLook> = {
   'duo-wind': { theme: 'duo', rank: 5 },
   ...Object.fromEntries(TRANSCENDENT.map(([id, , stat]) => [id, { theme: stat, rank: 7 }])),
   ...Object.fromEntries(HONORS.map(([id]) => [`title-${id}`, { theme: 'crown', rank: 5 }])),
+  ...Object.fromEntries(HEART_TITLES.map(([id, , , rank]) => [id, { theme: 'heart', rank }])),
 };
 const ALL_ROUNDER_RANK: readonly TitleLook['rank'][] = [2, 3, 4, 5, 5];
 

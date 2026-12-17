@@ -26,6 +26,7 @@
 .title-theme-perfects.title-theme-perfects { --edge: #d3b8ff; --from: #34206a; --to: #5c3fa4; }
 .title-theme-all.title-theme-all { --edge: #fff0b8; --from: #5b2466; --to: #1f6f78; }
 .title-theme-duo.title-theme-duo { --edge: #9ff5ff; --from: #3b1c6e; --to: #0f5e6e; }
+.title-theme-heart.title-theme-heart { --edge: #ffb3c8; --from: #5c1838; --to: #a3325e; }
 .title-theme-crown.title-theme-crown { --edge: #ffd85a; --from: #1a0d2e; --to: #3d1450; }
 
 /* Decoration under the text: rivets (희귀) or pixel sparkles (영웅 and up). */
