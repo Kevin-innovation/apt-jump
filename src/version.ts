@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.12.2', date: '2026-12-17', title: '맵 카드 버튼 · 칭호 등급 줄 정리',
+    notes: [
+      '맵 카드의 플레이 · 기록 버튼이 카드 높이를 위아래 반씩 꽉 채워요',
+      '칭호 탭의 등급 줄 끝에 남던 빈칸을 없앴어요 (탭마다 칸 수에 맞춰 꽉 차요)',
+    ],
+  },
+  {
     version: '3.12.1', date: '2026-12-17', title: '맵 카드 난이도 칸 잘림 수정',
     notes: [
       '맵 카드의 난이도 칸(극악 · 보통 …)이 「이번 주」 수와 겹쳐 잘리던 문제를 고쳤어요. 이제 어떤 화면 폭에서도 끝까지 보여요',

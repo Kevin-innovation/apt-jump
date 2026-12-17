@@ -1006,3 +1006,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .card .map-stats > .week { flex-shrink: 3; }
 /* The % and the tier's colour say what the bar did: without it the counts keep their room. */
 #maps #shared-list .map-stats .meter { display: none; }
+/* The buttons split the card's height in two equal halves, edge to edge with the info beside them. */
+#maps #shared-list .card { row-gap: 6px; }
+#maps #shared-list .card > button { height: auto; min-height: 0; margin: 0; align-self: stretch; }
