@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.15.1', date: '2026-12-17', title: '알림을 팝업으로',
+    notes: [
+      '알림 종을 누르면 화면 가운데에 알림 창이 떠요. 바깥을 누르거나 ✕, Esc로 닫아요',
+      '알림 글은 픽셀 글꼴 대신 기기 기본 글꼴로 보여 더 잘 읽혀요. 안 읽은 알림은 노란 줄로 표시돼요',
+    ],
+  },
+  {
     version: '3.15.0', date: '2026-12-17', title: '알림 종, 주간 하트 순위, 명예 진행도, 코스튬 미리보기',
     notes: [
       '타이틀 화면에 알림 종이 생겼어요. 안 읽은 알림 수가 표시되고, 누르면 쌓인 알림을 최신순으로 볼 수 있어요',

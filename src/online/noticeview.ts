@@ -20,7 +20,13 @@ function ago(at: number, now: number): string {
 export class NoticeView {
   private ticket = 0;
 
-  constructor(private online: () => Online | null, private signedIn: () => boolean) {}
+  constructor(private online: () => Online | null, private signedIn: () => boolean) {
+    const pop = $('notices') as HTMLDialogElement;
+    $('notice-close').addEventListener('click', () => pop.close());
+    // A press on the dim around the box closes it; keys stay with the popup, not the game behind it.
+    pop.addEventListener('click', (e) => { if (e.target === pop) pop.close(); });
+    pop.addEventListener('keydown', (e) => e.stopPropagation());
+  }
 
   /** The chip: shown to a signed-in player, with the unread count while there is one. */
   async refreshChip(): Promise<void> {
@@ -39,6 +45,8 @@ export class NoticeView {
   }
 
   async open(): Promise<void> {
+    const pop = $('notices') as HTMLDialogElement;
+    if (!pop.open) pop.showModal();
     const list = $('notice-list'), online = this.online();
     const say = (text: string) => { const li = document.createElement('li'); li.className = 'notice-empty'; li.textContent = text; list.replaceChildren(li); };
     if (!online || !this.signedIn()) { say('로그인하면 내 맵에 온 하트와 보상 소식을 알려 드려요.'); return; }

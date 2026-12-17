@@ -422,7 +422,7 @@ function act(a: Act): void {
     case 'achievements': ui.show('achievements'); void achievements.open(); break;
     case 'shop': ui.show('shop'); void shop.open(); break;
     case 'daily': ui.show('daily'); void daily.open(); break;
-    case 'notices': ui.show('notices'); void notices.open(); break;
+    case 'notices': void notices.open(); break;
     case 'start': mode = { kind: 'endless' }; startRun(); break;
     case 'restart': startRun(); break;
     case 'resume': resume(); break;
