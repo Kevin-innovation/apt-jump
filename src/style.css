@@ -1030,7 +1030,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .nick-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .nick-link:focus-visible { outline: 2px solid #7dfff0; outline-offset: 1px; }
 /* The profile popup: the notice popup's box, a player's look on top, their numbers, then their maps. */
-.profile-pop { width: min(600px, calc(100vw - 24px)); }
+.profile-pop { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.profile-pager button:disabled { outline: none; }
 .profile-pop > header { gap: 12px; }
 .profile-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .profile-runner { width: 56px; height: 64px; image-rendering: pixelated; background: radial-gradient(circle at 50% 70%, #3a2c6a, #140c2e 72%); border: 2px solid #140c2e; box-shadow: 0 0 0 2px #5a4a90; object-fit: contain; padding: 4px; flex: none; }
@@ -1041,18 +1042,20 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .profile-wear .ach-badge { width: 1.4em; height: 1.4em; }
 .profile-title { padding: 1px 10px; font-size: 13px; }
 .profile-body { display: grid; align-content: start; gap: 14px; padding: 14px 18px 18px; overflow: auto; }
-.profile-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 560px) { .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .profile-stats { gap: 6px; } .profile-stat { padding: 8px; } .profile-stat b { font-size: 14px; white-space: nowrap; } .profile-map-list li { padding: 0 8px; gap: 6px; } .profile-map-list button { padding: 0 9px; } .profile-stat span { font-size: 11px; } }
 .profile-stat { display: grid; gap: 2px; padding: 10px; background: #221a44; border: 1px solid #3a2c6a; }
 .profile-stat b { font-size: 17px; color: #fff6e0; font-variant-numeric: tabular-nums; }
 .profile-stat span { font-size: 12px; color: #a99bd6; }
 .profile-maps h3 { margin: 0 0 6px; font-size: 14px; color: #ffd85a; }
-.profile-map-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid #3a2c6a; }
-.profile-map-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #2a2050; }
-.profile-map-list li:last-child { border-bottom: 0; }
+.profile-map-list { display: grid; grid-auto-rows: 56px; align-content: start; min-height: calc(4 * 56px); margin: 0; padding: 0; list-style: none; border: 1px solid #3a2c6a; }
+.profile-pager { display: flex; flex-direction: row; width: auto; min-height: 0; justify-content: center; align-items: center; gap: 10px; margin-top: 8px; }
+.profile-pager button { min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; color: #eee8ff; background: #2f2360; border: 1px solid #7a68b8; cursor: pointer; }
+.profile-pager button:disabled { opacity: .35; cursor: default; }
+.profile-map-list li { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid #2a2050; }
 .profile-map-info { display: grid; min-width: 0; }
 .profile-map-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #fff6e0; }
-.profile-map-info small { font-size: 12px; color: #a99bd6; }
+.profile-map-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a99bd6; }
 .profile-map-list button { min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; color: #eee8ff; background: #2f2360; border: 1px solid #7a68b8; cursor: pointer; }
 .profile-map-list button.primary { color: #140c2e; background: #ffd85a; border-color: #ffd85a; font-weight: 700; }
 .profile-map-list button:focus-visible { outline: 2px solid #7dfff0; outline-offset: 2px; }

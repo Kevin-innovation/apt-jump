@@ -407,7 +407,9 @@ describe('shop', () => {
     // The decoration shows on the board, and the profile has all of it.
     expect((await t.query(api.ranking.board, { week: '2026-11-23' })).top[0]).toMatchObject({ deco: 'nm-gold' });
     const card = await t.query(api.profiles.of, { nickname: (await t.run((ctx) => ctx.db.get(a.id)))!.nickname! });
-    expect(card).toMatchObject({ costume: 'courier', effect: 'fx-none', deco: 'nm-gold', badge: earned[0], mine: false, maps: [], given: 0 });
+    expect(card).toMatchObject({ costume: 'courier', effect: 'fx-none', deco: 'nm-gold', badge: earned[0], mine: false, maps: [] });
+    expect(card!.best.rank).toBe(card!.week!.rank);
+    expect(card!.best.score).toBeGreaterThan(0);
     expect(card!.runs).toBeGreaterThan(0);
     expect(card!.titles).toBeGreaterThanOrEqual(0);
     expect(card!.week!.rank).toBe(1);

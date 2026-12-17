@@ -37,7 +37,8 @@ export default defineSchema({
     week: v.string(), version: v.optional(v.number()), release: v.optional(v.string()), userId: v.id('users'), score: v.number(), distance: v.number(), achievedAt: v.number(),
   }).index('by_board_score', ['week', 'version', 'score']).index('by_board_user', ['week', 'version', 'userId'])
     .index('by_release_score', ['week', 'release', 'version', 'score']).index('by_release_user', ['week', 'release', 'version', 'userId'])
-    .index('by_week_score', ['week', 'score']).index('by_week_user_score', ['week', 'userId', 'score']),
+    .index('by_week_score', ['week', 'score']).index('by_week_user_score', ['week', 'userId', 'score'])
+    .index('by_user', ['userId']),
   // release/builtAt: the newest production build, for the update notice. resetWeek/resetAt: an operator's fresh start of
   // one week, whose records achieved before resetAt stay stored but are on no board (ranking.resetCurrentWeek).
   leaderboardState: defineTable({ key: v.string(), release: v.string(), builtAt: v.number(), resetWeek: v.optional(v.string()), resetAt: v.optional(v.number()) }).index('by_key', ['key']),
