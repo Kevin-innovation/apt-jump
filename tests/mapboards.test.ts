@@ -57,6 +57,8 @@ it('caps new maps a day, badges this week’s most started, and ranks players by
   expect((await t.query(api.maps.find, { text: '맵 1' })).page.map((m) => m.title)).toEqual(['맵 1']);
   expect((await t.query(api.maps.find, { text: '에이' })).page).toHaveLength(3);
   expect((await t.query(api.maps.find, { text: '', tier: 'brutal' })).page).toEqual([]);
+  // A page at a time: more is there to ask for.
+  expect(await t.query(api.maps.find, { text: '', limit: 2 })).toMatchObject({ more: true, page: [{}, {}] });
 
   const board = await t.withIdentity({ subject: a }).query(api.maps.leaders, {});
   expect(board.top.map((r) => [r.rank, r.nickname, r.firsts, r.mine])).toEqual([[1, '비이', 2, false], [2, '에이', 1, true]]);

@@ -10,7 +10,7 @@ import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
 import { weekEnd, weekKey } from '../week';
-import { errorText, type MapOrder, type MapTierName, type MapVersion, type Online, type SharedMapInfo } from './types';
+import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo } from './types';
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 
@@ -47,6 +47,8 @@ function heading(text: string): HTMLElement {
   return h;
 }
 /** The shared list's orders: each press of the button moves to the next. */
+/** Maps one more page of search results asks for. */
+const FIND_STEP = 40;
 const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순', liked: '좋아요순' };
 const NEXT_ORDER: Record<MapOrder, MapOrder> = { new: 'old', old: 'popular', popular: 'liked', liked: 'new' };
 /** How long a newly shared map wears its NEW tag. */
@@ -109,7 +111,6 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   row.title = '3.7.1부터 센 값이에요';
   const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
   if (m.weekStarts) parts.push(['week', `주간 ${num(m.weekStarts)}`]);
-  if (m.likes) parts.push(['likes', `♥ ${num(m.likes)}`]);
   for (const [cls, text] of parts) {
     const s = document.createElement('span');
     s.className = cls;
@@ -271,7 +272,13 @@ export class OnlineScreens {
       void this.refreshMaps();
     });
     $('mt-like').addEventListener('click', () => void this.like());
-    $('mt-report').addEventListener('click', () => void this.report());
+    $('mt-report').addEventListener('click', () => {
+      if (($('mt-report') as HTMLButtonElement).disabled) return;
+      if (!this.signedIn) { $('mt-mine').textContent = '로그인하면 좋아요와 신고를 할 수 있어요.'; return; }
+      this.askReason(true);
+    });
+    $('mt-reasons-cancel').addEventListener('click', () => this.askReason(false));
+    for (const b of $('mt-reasons').querySelectorAll<HTMLButtonElement>('[data-reason]')) b.addEventListener('click', () => void this.report(b.dataset.reason as ReportReason));
     $('mt-now').addEventListener('click', () => this.showVersions(false));
     $('mt-old').addEventListener('click', () => this.showVersions(true));
     $('mt-newer').addEventListener('click', () => this.showVersions(true, this.versionAt - 1));
@@ -518,35 +525,57 @@ export class OnlineScreens {
     box.hidden = false;
     like.textContent = `${s.liked ? '♥' : '♡'} 좋아요 ${num(s.likes)}`;
     like.setAttribute('aria-pressed', String(s.liked));
-    // Only another player's map, and only signed in.
-    const can = this.signedIn && !s.mine;
-    like.disabled = !can;
-    like.title = s.mine ? '내 맵이에요' : this.signedIn ? '' : '로그인하면 좋아요를 누를 수 있어요';
+    // Always pressable (signed out, a press says to sign in), never greyed out: only one's own map can't be liked.
+    like.disabled = s.mine;
+    like.title = s.mine ? '내 맵이에요' : '';
     report.hidden = s.mine;
-    report.disabled = !can || s.reported;
+    report.disabled = s.reported;
     report.textContent = s.reported ? '신고함' : '신고';
+    $('mt-reasons').hidden = true;
   }
   private async like(): Promise<void> {
     const id = this.timesOf, b = $('mt-like') as HTMLButtonElement;
     if (!id || !this.online || b.disabled) return;
+    if (!this.signedIn) { $('mt-mine').textContent = '로그인하면 좋아요와 신고를 할 수 있어요.'; return; }
     b.disabled = true;
     try { await this.online.likeMap(id); } catch (e) { $('mt-mine').textContent = errorText(e); }
     await this.refreshSocial();
   }
-  private async report(): Promise<void> {
-    const id = this.timesOf, b = $('mt-report') as HTMLButtonElement;
-    if (!id || !this.online || b.disabled) return;
-    // A second press within three seconds sends it.
-    if (!b.dataset.sure) {
-      b.dataset.sure = '1';
-      b.textContent = '정말 신고';
-      setTimeout(() => { delete b.dataset.sure; if (b.textContent === '정말 신고') b.textContent = '신고'; }, 3000);
-      return;
-    }
-    delete b.dataset.sure;
-    b.disabled = true;
-    try { await this.online.reportMap(id); $('mt-mine').textContent = '신고했어요. 관리자가 확인할게요.'; } catch (e) { $('mt-mine').textContent = errorText(e); }
+  /** Asks why, with a button per reason; one of them sends the report. */
+  private askReason(open: boolean): void {
+    $('mt-reasons').hidden = !open;
+    $('mt-social').hidden = open;
+    if (open) ($('mt-reasons').querySelector('button') as HTMLButtonElement).focus();
+  }
+  private async report(reason: ReportReason): Promise<void> {
+    const id = this.timesOf;
+    if (!id || !this.online) return;
+    this.askReason(false);
+    try { await this.online.reportMap(id, reason); $('mt-mine').textContent = '신고했어요. 관리자가 확인할게요.'; } catch (e) { $('mt-mine').textContent = errorText(e); }
     await this.refreshSocial();
+  }
+
+  /** After a shared map is finished: a heart on the result, for the map just played. Null takes it away. */
+  offerLike(id: string | null): void {
+    const row = $('r-like-row'), b = $('r-like') as HTMLButtonElement;
+    row.hidden = true;
+    b.onclick = null;
+    if (!id || !this.online || !this.signedIn) return;
+    const show = (s: { liked: boolean; likes: number }) => {
+      b.textContent = `${s.liked ? '♥ 좋아요 취소' : '♡ 이 맵 좋아요'} · ${num(s.likes)}`;
+      b.setAttribute('aria-pressed', String(s.liked));
+    };
+    void this.online.mapSocial(id).then((s) => {
+      // Not one's own map, and only while the result is still about it.
+      if (!s || s.mine || b.dataset.map !== id) return;
+      show(s);
+      row.hidden = false;
+      b.onclick = () => {
+        b.disabled = true;
+        this.online!.likeMap(id).then(show, (e) => { b.textContent = errorText(e); }).finally(() => { b.disabled = false; });
+      };
+    }, () => {});
+    b.dataset.map = id;
   }
 
   async refreshTimes(): Promise<void> {
@@ -716,11 +745,11 @@ export class OnlineScreens {
     const text = ($('map-find-text') as HTMLInputElement).value.trim(), tier = ($('map-find-tier') as HTMLSelectElement).value as MapTierName | '';
     return text || tier ? { text, tier: tier || null } : null;
   }
-  /** The maps the search finds, newest first, on pages of their own. */
-  private async found(ticket: number): Promise<void> {
+  /** The maps the search finds, newest first, on pages of their own; turning past the last asks for more. */
+  private async found(ticket: number, limit = FIND_STEP): Promise<void> {
     const f = this.finding!;
     try {
-      const r = await this.online!.findMaps(f.text, f.tier);
+      const r = await this.online!.findMaps(f.text, f.tier, limit);
       if (ticket !== this.mapTicket) return;
       const best = new Set(r.bestIds ?? []), hot = new Set(r.hotIds ?? []);
       const items = r.page.map((m) => {
@@ -729,7 +758,8 @@ export class OnlineScreens {
         return el;
       });
       this.sharedItems = items;
-      this.sharedPages.set(items.length ? [heading(`찾은 맵 ${items.length}${items.length >= 40 ? '+' : ''}개`), ...items] : [note('찾는 맵이 없어요.')]);
+      this.sharedPages.more = r.more ? () => this.found(ticket, limit + FIND_STEP) : null;
+      this.sharedPages.set(items.length ? [heading(`찾은 맵 ${items.length}${r.more ? '+' : ''}개`), ...items] : [note('찾는 맵이 없어요.')], limit > FIND_STEP);
     } catch (e) { if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]); }
   }
 
@@ -816,7 +846,7 @@ export class OnlineScreens {
     // The name on one line, a ticker when long, with the card's labels in front of it.
     const line = card.firstElementChild!.firstElementChild as HTMLElement;
     line.className = 'map-title';
-    line.replaceChildren(ticker(name));
+    line.replaceChildren(ticker(name), this.heart(m));
     // Each name on a chip of its own: the maker's and, in gold, first place's.
     const people = card.querySelector('small')!;
     people.className = 'map-people';
@@ -839,6 +869,51 @@ export class OnlineScreens {
     return card;
   }
 
+  /** On each of the player's shared maps in the shelf: how it is doing online this week. */
+  private shelfTicket = 0;
+  private async shelfStats(): Promise<void> {
+    const ticket = ++this.shelfTicket;
+    const mine = this.online && this.signedIn ? await this.online.myMaps().catch(() => []) : [];
+    if (ticket !== this.shelfTicket) return;
+    const byId = new Map(mine.map((m) => [m.id, m]));
+    for (const card of this.myCards()) {
+      card.querySelector('.shelf-stats')?.remove();
+      const saved = card.dataset.id ? this.store.get(card.dataset.id) : undefined;
+      const m = saved?.sharedId ? byId.get(saved.sharedId) : undefined;
+      if (!m) continue;
+      const line = document.createElement('small');
+      line.className = 'shelf-stats';
+      const first = m.best === null ? '1등 없음' : `1등 ${m.bestBy ?? ''} ${timeText(m.best)}`;
+      line.textContent = `공유 중 · 이번 주 ${num(m.weekStarts ?? 0)}판 · ♥ ${num(m.likes ?? 0)} · ${first}`;
+      line.title = line.textContent;
+      card.firstElementChild!.append(line);
+    }
+  }
+
+  /** A card's heart and its count: pressed to like it, for a signed-in player and someone else's map. */
+  private heart(m: SharedMapInfo): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'card-like';
+    let liked = !!m.liked, likes = m.likes ?? 0;
+    const show = () => {
+      b.textContent = `${liked ? '♥' : '♡'} ${num(likes)}`;
+      b.setAttribute('aria-pressed', String(liked));
+      b.setAttribute('aria-label', `좋아요 ${likes}개${liked ? ', 누름' : ''}`);
+    };
+    show();
+    b.disabled = !!m.mine;
+    b.title = m.mine ? '내 맵이에요' : '좋아요';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.online || b.disabled) return;
+      if (!this.signedIn) { this.tell('로그인하면 좋아요와 신고를 할 수 있어요.'); return; }
+      b.disabled = true;
+      this.online.likeMap(m.id).then((r) => { liked = r.liked; likes = r.likes; show(); }, (err) => this.tell(errorText(err))).finally(() => { b.disabled = false; });
+    });
+    return b;
+  }
+
   /** Brings the share button of each of the player's own maps to life when signed in. */
   private shelf(): void {
     for (const card of this.myCards()) {
@@ -853,5 +928,6 @@ export class OnlineScreens {
       old.replaceWith(b);
       b.addEventListener('click', () => this.maps.share?.(saved.id));
     }
+    void this.shelfStats();
   }
 }

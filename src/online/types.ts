@@ -11,11 +11,12 @@ export interface ShopState { coins: number; owned: string[]; costume: string }
 export interface BoardEntry { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; score: number; distance: number; mine: boolean }
 export interface Board { top: BoardEntry[]; mine: { rank: number | null; score: number; distance: number } | null }
 /** `bestBy` holds the best time (the first to reach it), shared by `bestTied` players in all. */
-export interface SharedMapInfo { id: string; title: string; author: string; segments: number; mine: boolean; best: number | null; bestBy?: string | null; bestTied?: number; createdAt?: number; updatedAt?: number; /** When an update last changed its content; absent if none has. */ contentUpdatedAt?: number; /** Verified completions over the map's life: what 인기순 goes by. */ plays?: number; /** The card's counts, both from 3.7.1: public runs started, finished or not, and those verified clear. */ rateAttempts?: number; rateCompletions?: number; /** Starts this ranking week. */ weekStarts?: number; likes?: number }
+export interface SharedMapInfo { id: string; title: string; author: string; segments: number; mine: boolean; best: number | null; bestBy?: string | null; bestTied?: number; createdAt?: number; updatedAt?: number; /** When an update last changed its content; absent if none has. */ contentUpdatedAt?: number; /** Verified completions over the map's life: what 인기순 goes by. */ plays?: number; /** The card's counts, both from 3.7.1: public runs started, finished or not, and those verified clear. */ rateAttempts?: number; rateCompletions?: number; /** Starts this ranking week. */ weekStarts?: number; likes?: number; /** The signed-in player likes it. */ liked?: boolean }
 export type MapOrder = 'new' | 'old' | 'popular' | 'liked';
 export type MapTierName = 'new' | 'easy' | 'mid' | 'hard' | 'brutal';
 export interface MapSocial { likes: number; liked: boolean; reported: boolean; mine: boolean }
-export interface ReportedMap { id: string; title: string; author: string; reports: number; likes: number; createdAt: number }
+export type ReportReason = 'name' | 'impossible' | 'other';
+export interface ReportedMap { id: string; title: string; author: string; reports: number; likes: number; createdAt: number; /** Reports by reason. */ reasons: Record<string, number> }
 /** Players by how many shared maps they hold first place on. */
 export interface MapLeaders { maps: number; top: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; firsts: number; mine: boolean }[]; mine: { rank: number; firsts: number } | null }
 export interface MapVersion { bodyId: string; title: string; sharedAt: number }
@@ -114,10 +115,12 @@ export interface Online {
   renameMap(id: string, title: string): Promise<string>;
   removeMap(id: string): Promise<void>;
   /** Maps whose name or maker has the text, of one difficulty if given. */
-  findMaps(text: string, tier: MapTierName | null): Promise<SharedPage>;
+  findMaps(text: string, tier: MapTierName | null, limit: number): Promise<SharedPage & { more: boolean }>;
+  /** The signed-in player's own shared maps with their numbers. */
+  myMaps(): Promise<SharedMapInfo[]>;
   mapSocial(id: string): Promise<MapSocial | null>;
   likeMap(id: string): Promise<{ liked: boolean; likes: number }>;
-  reportMap(id: string): Promise<void>;
+  reportMap(id: string, reason: ReportReason): Promise<void>;
   /** New maps the player may still share today; null for a guest. */
   shareQuota(): Promise<{ left: number; max: number } | null>;
 }
