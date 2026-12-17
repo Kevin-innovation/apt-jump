@@ -696,6 +696,9 @@ function onEvent(e: GameEvent): void {
     case 'land': audio.play('land'); markCheckpoint(); break;
     case 'coin': audio.play(e.kind); break;
     case 'airjump': audio.play('air'); break;
+    case 'orb': audio.play(e.kind === 'blue' ? 'stomp' : 'air'); break;
+    case 'pad': audio.play('jump'); input.rumble(50, 0.3); break;
+    case 'gate': audio.play(e.kind === 'fast' ? 'boost' : 'up'); break;
     case 'stomp': audio.play('stomp'); input.rumble(60, 0.4); break;
     case 'slide': audio.play('land'); break;
     case 'dive': audio.play('air'); break;

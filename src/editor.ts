@@ -1,11 +1,11 @@
-import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoute, drawScaffold, drawSpikes, drawTank } from './art';
+import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawGate, drawOrb, drawPad, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoute, drawScaffold, drawSpikes, drawTank } from './art';
 import { POWER_KINDS, POWER_TEXT, type PowerKind } from './items';
 import {
   buildCourse, checkMap, cleanTitle, ITEM_NAMES, ITEM_TYPES, LIMITS, LINE_W, onFloor, segmentStarts, UNIT, maxTestStart,
   type GameMap, type ItemType, type MapProblem, type Segment, type TestStart,
 } from './maps';
 import { makeSprites, type Sprites } from './sprites';
-import { ROAD_DEPTH } from './world';
+import { GATE_H, ROAD_DEPTH } from './world';
 
 type Tool = 'select' | 'erase' | 'start' | ItemType;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -23,6 +23,11 @@ const HELP: Record<Tool, string> = {
   puddle: '놓을 자리를 누르세요 · ↓ 슬라이드로 지나가면 물보라 가속',
   drone: '놓을 자리를 누르세요', pigeon: '놓을 자리를 누르세요',
   secret: '맵에 3개까지 숨겨요 · 먹고 완주해야 모은 것으로 쳐요',
+  ring: '공중에서 링에 닿은 채 점프하면 높이 뛰어요 (한 번씩, 2단 점프는 아껴져요)',
+  pinkring: '공중에서 닿은 채 점프하면 짧게 뛰어요', bluering: '공중에서 닿은 채 점프하면 아래로 내리꽂혀요',
+  pad: '밟고 지나가면 저절로 높이 튀어 올라요', pinkpad: '밟고 지나가면 저절로 낮게 튀어 올라요',
+  slowgate: '지나가면 속도 ×0.8 · 다른 포털을 지날 때까지 유지', normalgate: '지나가면 원래 속도로 돌아와요',
+  fastgate: '지나가면 속도 ×1.3 · 다른 포털을 지날 때까지 유지',
 };
 
 /** Pixel colours for the form's little icons. */
@@ -87,6 +92,7 @@ export class Editor {
     const sizes: Partial<Record<Tool, [number, number]>> = {
       coin: [9, 9], gold: [9, 9], diamond: [13, 11], ac: [18, 13], tank: [38, 33], line: [24, 22], drone: [26, 12], pigeon: [18, 15],
       box: [16, 14], bar: [26, 20], spike: [18, 9], puddle: [22, 6],
+      ring: [19, 19], pinkring: [19, 19], bluering: [19, 19], pad: [16, 11], pinkpad: [16, 11], slowgate: [16, 22], normalgate: [16, 22], fastgate: [16, 22],
     };
     const [w, h] = tool === 'secret' ? [15, 15] : sizes[tool] ?? (POWER_KINDS.includes(tool as PowerKind) ? [19, 19] : [11, 11]);
     const c = document.createElement('canvas');
@@ -103,6 +109,9 @@ export class Editor {
       case 'gold': g.drawImage(this.sprites.gold[0]!, 1, 1); break;
       case 'diamond': drawDiamond(g, 1, 2, 1); break;
       case 'secret': drawSecret(g, 1, 1, 1); break;
+      case 'ring': case 'pinkring': case 'bluering': drawOrb(g, 9, 9, tool === 'ring' ? 'yellow' : tool === 'pinkring' ? 'pink' : 'blue', 0); break;
+      case 'pad': case 'pinkpad': drawPad(g, 1, 10, tool === 'pad' ? 'yellow' : 'pink', 0); break;
+      case 'slowgate': case 'normalgate': case 'fastgate': drawGate(g, 8, 22, 22, tool === 'slowgate' ? 'slow' : tool === 'fastgate' ? 'fast' : 'normal', 0); break;
       case 'ac': drawAc(g, 1, 1, 0); break;
       case 'tank': drawTank(g, 1, 1); break;
       case 'line': g.fillStyle = '#f5ead8'; g.fillRect(0, 1, w, 1); drawQuilt(g, 3, 2, 18, 0, 0); break;
@@ -520,6 +529,9 @@ export class Editor {
         else g.drawImage(this.sprites[c.kind === 'gold' ? 'gold' : 'coin'][0]!, c.x - cx - 3, c.y - cy - 3);
       }
       for (const c of r.secrets ?? []) drawSecret(g, c.x - cx - 6, c.y - cy - 6, this.t);
+      for (const o of r.orbs ?? []) drawOrb(g, o.x - cx, o.y - cy, o.kind, this.t);
+      for (const d of r.pads ?? []) drawPad(g, d.x - cx, d.y - cy, d.kind, this.t);
+      for (const s of r.gates ?? []) drawGate(g, s.x - cx, s.y - cy, GATE_H, s.kind, this.t);
       for (const w of r.powers) drawPower(g, w.kind, w.x - cx, w.y - cy, this.t);
       for (const e of r.enemies) (e.kind === 'drone' ? drawDrone : drawPigeon)(g, e.x - cx, e.y - cy, this.t);
     }

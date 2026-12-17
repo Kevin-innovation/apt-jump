@@ -1,4 +1,4 @@
-import { baseSpeed, CEILING, DEFAULT_PACE, ease, wave, gearFactor, jumpHeightAt, jumpReach, jumpTime, PX_PER_M, roofEnd } from './physics';
+import { baseSpeed, CEILING, DEFAULT_PACE, ease, wave, gearFactor, GRAVITY, jumpHeightAt, jumpReach, jumpTime, ORB_V, PAD_V, PAD_W, PH, PW, PX_PER_M, roofEnd } from './physics';
 import { cityPlan, districtAt, eventAt, inGolden, type CityPlan, type DistrictKind, type LapEvent } from './progression';
 import { POWER_KINDS, type Power, type PowerKind } from './items';
 import { mixSeed, Rng } from './rng';
@@ -13,6 +13,17 @@ export const SPIKE_SIZE = { w: 16, h: 6 } as const;
 export interface Coin { x: number; y: number; kind: CoinKind; taken: boolean }
 /** A made map's hidden coin: up to three, numbered in the map's order (slot 0 to 2), and only counted on a finish. */
 export interface Secret { x: number; y: number; slot: number; taken: boolean }
+/** A jump ring, (x, y) its middle: pressed while touching it, yellow jumps high, pink low, blue slams down. Once each. */
+export type OrbKind = 'yellow' | 'pink' | 'blue';
+export interface Orb { id: number; kind: OrbKind; x: number; y: number }
+/** A jump pad on a roof, (x, y) its left end on the top: running over it launches the runner, yellow high, pink low. */
+export type PadKind = 'yellow' | 'pink';
+export interface Pad { id: number; kind: PadKind; x: number; y: number }
+/** A speed portal at x, from the roof (y) up: going past it sets the pace to slow ×0.8, normal or fast ×1.3. */
+export type GateKind = 'slow' | 'normal' | 'fast';
+export interface Gate { id: number; kind: GateKind; x: number; y: number }
+/** How tall a portal is drawn (it works at any height). */
+export const GATE_H = 120;
 /** x is where the runner meets it; y the middle of its movement (top of its box). */
 export interface Enemy { id: number; kind: 'drone' | 'pigeon'; x: number; y: number; amp: number; phase: number; over?: boolean }
 /**
@@ -30,7 +41,7 @@ export interface Puddle { id: number; x: number; w: number }
 export interface Roof {
   id: number; kind: 'building' | 'scaffold'; x: number; w: number; y: number; style: number; seed: number; number: number;
   obstacles: Obstacle[]; lines: Line[]; coins: Coin[]; powers: Power[]; enemies: Enemy[]; road: Road | null; route?: Route; secrets?: Secret[];
-  vent?: Vent; puddles?: Puddle[]; spikes?: Spike[];
+  vent?: Vent; puddles?: Puddle[]; spikes?: Spike[]; orbs?: Orb[]; pads?: Pad[]; gates?: Gate[];
   /** Gives way under a runner who stays on it too long. */
   cracked?: boolean;
   /** Part of a golden rush: points ×3 over it and its gap. */
@@ -101,6 +112,9 @@ export function enemyChance(x: number): number {
 
 /** No gap asks for more of a single jump than this. */
 export const MAX_GAP_RATIO = 0.88;
+/** How often a gap gets a ring, and a bare wide roof a pad. */
+const RING_CHANCE = 0.12;
+const PAD_CHANCE = 0.3;
 /** Set pieces (stairs, long jumps, coin waves) start here (300 m). */
 const PIECE_START = 4800;
 
@@ -285,6 +299,8 @@ export class World implements City {
       const top = Math.min(r.y, r.y + dy) - VENT_HEIGHT;
       r.vent = { x: edge + 4, w: r.gap - 8, top };
       for (let i = 0; i < 4; i++) this.coin(r, Math.round(edge + r.gap * (0.1 + i * 0.3)), top + 6 + (i % 2) * 10, 'gold');
+    } else if (!overRoad && !hover && edge >= ROUTE_START && r.gap >= 50 && this.rng.chance(RING_CHANCE)) {
+      this.ringGap(r, edge, dy, speed);
     } else if (!overRoad && !hover && r.gap >= 56 && this.rng.chance(0.2 + 0.2 * d + z.profile.line)) {
       const w = Math.max(28, Math.round(r.gap * 0.42));
       const y = r.y - 26 + Math.round(Math.min(0, dy) / 2);
@@ -298,6 +314,22 @@ export class World implements City {
         const t = T * (0.15 + (0.7 * i) / (n - 1));
         this.coin(r, edge - 8 + speed * t * Math.min(1, share + 0.2), r.y - jumpHeightAt(t) - 6);
       }
+    }
+  }
+
+  /**
+   * A ring over a gap, where an ordinary jump from the edge passes on its way up: caught, it throws the runner higher,
+   * along an arc of gold. Missed, the gap is crossed as any other.
+   */
+  private ringGap(r: Roof, edge: number, dy: number, speed: number): void {
+    const kind = this.rng.chance(0.7) ? 'yellow' : 'pink';
+    const t = jumpTime(dy) * 0.32, x = Math.round(edge - 8 + speed * t + PW / 2), y = Math.round(r.y - jumpHeightAt(t) - PH / 2);
+    (r.orbs ??= []).push({ id: this.nextId++, kind, x, y });
+    // The arc after it: no hold, so only gravity, worked out without trigonometry.
+    const v = -ORB_V[kind];
+    for (let i = 1; i <= 4; i++) {
+      const s = (v / GRAVITY) * (0.4 + i * 0.3);
+      this.coin(r, Math.round(x + speed * s), Math.round(y - v * s + (GRAVITY / 2) * s * s), i === 2 && kind === 'yellow' ? 'diamond' : 'gold');
     }
   }
 
@@ -370,6 +402,7 @@ export class World implements City {
     }
     // The end of each lap's last district pays a line of gold for the way through.
     if (z.rest && z.kind === 'highrise') for (let i = 0; i < 8; i++) this.coin(r, Math.round(r.x + 40 + i * 22), r.y - 40, 'gold');
+    if (!placed && this.padRoof(r, speed)) return;
     if (!placed) {
       this.sinceDiamond++;
       if (r.w > 300 && (this.sinceDiamond >= 5 || this.rng.chance(0.35))) {
@@ -382,6 +415,19 @@ export class World implements City {
       }
     }
     this.maybeSpikes(r, speed, z.event, z.rest);
+  }
+
+  /** Now and then a bare, wide roof gets a jump pad that throws the runner up to a diamond and down on the same roof. */
+  private padRoof(r: Roof, speed: number): boolean {
+    const at = Math.round(landingZone(r.x) * 0.6), air = (-2 * PAD_V.yellow) / GRAVITY;
+    if (r.x < ROUTE_START || r.cracked || r.w < at + speed * (air + 0.1) + runupZone(r.x + r.w) || !this.rng.chance(PAD_CHANCE)) return false;
+    const x = r.x + at;
+    (r.pads ??= []).push({ id: this.nextId++, kind: 'yellow', x, y: r.y });
+    for (let i = 1; i <= 5; i++) {
+      const s = air * (i / 6);
+      this.coin(r, Math.round(x + PAD_W / 2 + speed * s), Math.round(r.y - PH / 2 + PAD_V.yellow * s + (GRAVITY / 2) * s * s), i === 3 ? 'diamond' : 'gold');
+    }
+    return true;
   }
 
   /**
@@ -533,6 +579,13 @@ export class World implements City {
     this.roofs.push(r);
   }
 
+  /** A golden rush is run faster: a portal where it begins, and one back to the usual pace where it ends. */
+  private markGates(): void {
+    const r = this.roofs[this.roofs.length - 1]!, last = this.roofs[this.roofs.length - 2];
+    if (!last || !!last.golden === !!r.golden) return;
+    (r.gates ??= []).push({ id: this.nextId++, kind: r.golden ? 'fast' : 'normal', x: r.x + 16, y: r.y });
+  }
+
   /** Extend the city past `to` and forget what is well behind `from`. */
   ensure(from: number, to: number): void {
     for (;;) {
@@ -540,6 +593,7 @@ export class World implements City {
       // Never leave a road without its ramp.
       if (last.x + last.w >= to && !this.roadOwner) break;
       this.addNext();
+      this.markGates();
     }
     while (this.roofs.length > 2 && roofEnd(this.roofs[0]!) < from - 500) this.roofs.shift();
   }

@@ -325,3 +325,27 @@ it('a demanding player uses every move and still survives', () => {
   expect(diamonds).toBeGreaterThan(5);
   expect(deaths).toBeLessThanOrEqual(2);
 }, 30_000);
+
+describe('rings, pads and portals', () => {
+  it('a pad throws the runner up, a portal sets the pace, and a ring pressed in the air jumps once', () => {
+    const roofs = [roof(-100, 2000, 0, {
+      pads: [{ id: 1, kind: 'yellow', x: 140, y: 0 }],
+      gates: [{ id: 2, kind: 'fast', x: 100, y: 0 }],
+      orbs: [{ id: 3, kind: 'yellow', x: 205, y: -66 }],
+    })];
+    const p = grounded(roofs);
+    const seen: PhysEvent['type'][] = [];
+    let ringAt = -1;
+    for (let i = 0; i < 240 && ringAt < 0; i++) {
+      // Pressed only once the body reaches the ring.
+      const touching = Math.max(p.x - 205, 0, 205 - p.x - PW) <= 9 && Math.max(p.y - PH + 66, 0, -66 - p.y) <= 9 && !p.ground;
+      stepPlayer(p, { pressed: touching, held: touching }, roofs, (e) => { seen.push(e.type); if (e.type === 'orb') ringAt = i; });
+    }
+    expect(seen).toContain('gate');
+    expect(p.speedMul).toBe(1.3);
+    expect(seen).toContain('pad');
+    expect(ringAt).toBeGreaterThan(0);
+    expect(p.vy).toBeLessThan(-300);
+    expect(p.gone).toContain(3);
+  });
+});

@@ -138,6 +138,50 @@ export function drawSecret(g: Ctx, x: number, y: number, t: number, dim = false)
   if (!dim && Math.floor(t * 4) % 4 === 0) { g.fillStyle = '#fff'; g.fillRect(x + 3, y + 2, 2, 1); g.fillRect(x + 2, y + 3, 1, 2); }
 }
 
+const ORB_COLORS = { yellow: ['#ffd85a', '#fff6c0'], pink: ['#ff7ad9', '#ffd0f2'], blue: ['#5ab8ff', '#d0ecff'] } as const;
+/** A jump ring around (x, y): a pulsing outer ring and a bright core; faded once used. */
+export function drawOrb(g: Ctx, x: number, y: number, kind: keyof typeof ORB_COLORS, t: number, used = false): void {
+  const [c, light] = ORB_COLORS[kind], r = used ? 5 : 7 + (Math.floor(t * 6) % 2);
+  g.globalAlpha = used ? 0.35 : 1;
+  g.fillStyle = INK; g.fillRect(x - r - 1, y - 2, 2 * r + 2, 4); g.fillRect(x - 2, y - r - 1, 4, 2 * r + 2);
+  for (let a = 0; a < 16; a++) {
+    // A ring of dots, worked out from a table: no trigonometry in the drawing of the course either.
+    const k = a / 16, dx = Math.round(r * ([1, 0.92, 0.71, 0.38, 0, -0.38, -0.71, -0.92, -1, -0.92, -0.71, -0.38, 0, 0.38, 0.71, 0.92][a]!)), dy = Math.round(r * ([0, 0.38, 0.71, 0.92, 1, 0.92, 0.71, 0.38, 0, -0.38, -0.71, -0.92, -1, -0.92, -0.71, -0.38][a]!));
+    g.fillStyle = k < 0.5 ? c : light; g.fillRect(x + dx - 1, y + dy - 1, 2, 2);
+  }
+  g.fillStyle = c; g.fillRect(x - 2, y - 2, 4, 4);
+  g.fillStyle = '#fff'; g.fillRect(x - 1, y - 1, 2, 2);
+  if (kind === 'blue') { g.fillStyle = light; g.fillRect(x - 1, y + 3, 2, 2); }
+  g.globalAlpha = 1;
+}
+
+/** A jump pad, its left end at x on the roof top y: a low plate with a glowing arrow. */
+export function drawPad(g: Ctx, x: number, y: number, kind: 'yellow' | 'pink', t: number): void {
+  const [c, light] = ORB_COLORS[kind], w = 14;
+  g.fillStyle = INK; g.fillRect(x - 1, y - 5, w + 2, 5);
+  g.fillStyle = '#3a3450'; g.fillRect(x, y - 2, w, 2);
+  g.fillStyle = c; g.fillRect(x + 1, y - 4, w - 2, 2);
+  const lift = Math.floor(t * 5) % 3;
+  g.fillStyle = light; g.fillRect(x + 6, y - 8 - lift, 2, 3); g.fillRect(x + 5, y - 7 - lift, 4, 1);
+}
+
+const GATE_COLORS = { slow: ['#5ab8ff', '<'], normal: ['#9be36b', '='], fast: ['#ff7ad9', '>'] } as const;
+/** A speed portal at x, standing on y and h tall: two frames with chevrons that say slower, normal or faster. */
+export function drawGate(g: Ctx, x: number, y: number, h: number, kind: keyof typeof GATE_COLORS, t: number): void {
+  const c = GATE_COLORS[kind][0];
+  g.globalAlpha = 0.18; g.fillStyle = c; g.fillRect(x - 5, y - h, 10, h); g.globalAlpha = 1;
+  g.fillStyle = INK; g.fillRect(x - 7, y - h, 3, h); g.fillRect(x + 4, y - h, 3, h);
+  g.fillStyle = c; g.fillRect(x - 6, y - h, 1, h); g.fillRect(x + 5, y - h, 1, h);
+  const n = kind === 'fast' ? 3 : kind === 'slow' ? 1 : 2, step = Math.floor(t * 8) % 8;
+  for (let k = 0; k < h - 8; k += 16) for (let i = 0; i < n; i++) {
+    const cy = y - h + 6 + ((k + step * 2) % (h - 8)), cx = x - 3 + i * 3;
+    g.fillStyle = '#fff';
+    if (kind === 'slow') { g.fillRect(cx + 2, cy, 1, 1); g.fillRect(cx + 1, cy + 1, 1, 1); g.fillRect(cx + 2, cy + 2, 1, 1); }
+    else if (kind === 'fast') { g.fillRect(cx, cy, 1, 1); g.fillRect(cx + 1, cy + 1, 1, 1); g.fillRect(cx, cy + 2, 1, 1); }
+    else { g.fillRect(cx, cy, 2, 1); g.fillRect(cx, cy + 2, 2, 1); }
+  }
+}
+
 export function drawQuilt(g: Ctx, x: number, y: number, w: number, style: number, t: number): void {
   g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, 18);
   g.fillStyle = CLOTH[style]!; g.fillRect(x, y, w, 16);
