@@ -62,7 +62,7 @@
     <nav>
       <button type="button" data-act="start" class="primary">달리기 시작</button>
       <button type="button" data-act="maps" id="title-maps">유저 맵<span class="new-tag" id="maps-new" aria-hidden="true" hidden>NEW</span></button>
-      <button type="button" data-act="ranking">주간 순위</button>
+      <button type="button" data-act="ranking">순위</button>
       <button type="button" data-act="achievements">도전과제</button>
       <button type="button" data-act="login" id="title-account">로그인</button>
       <button type="button" data-act="shop" id="title-shop">상점</button>
@@ -88,7 +88,7 @@
   </section>
 
   <section class="screen" id="welcome" hidden>
-    <div class="welcome-card"><p class="release-announcement" role="status" hidden></p><p class="cy">옥상 달리기</p><h2>아파트 점프</h2><p>가입하고 주간 순위에 도전하세요.</p><nav><button type="button" class="primary" data-act="signup">회원가입</button><button type="button" data-act="login">로그인</button><button type="button" data-act="guest">가입 없이 플레이</button><button type="button" data-act="ranking">주간 순위</button></nav><p class="keys">가입 없이도 플레이할 수 있어요.</p></div>
+    <div class="welcome-card"><p class="release-announcement" role="status" hidden></p><p class="cy">옥상 달리기</p><h2>아파트 점프</h2><p>가입하고 주간 순위에 도전하세요.</p><nav><button type="button" class="primary" data-act="signup">회원가입</button><button type="button" data-act="login">로그인</button><button type="button" data-act="guest">가입 없이 플레이</button><button type="button" data-act="ranking">순위</button></nav><p class="keys">가입 없이도 플레이할 수 있어요.</p></div>
   </section>
   <section id="update-notice" hidden role="alertdialog" aria-modal="true" aria-labelledby="update-title"><div class="welcome-card"><h2 id="update-title">새 버전이 도착했어요</h2><p id="update-message"></p><nav><button type="button" id="update-now" class="primary">지금 업데이트</button><button type="button" id="update-export" hidden>맵 파일로 저장하고 업데이트</button></nav></div></section>
   <section class="screen" id="result" hidden>
@@ -125,6 +125,7 @@
         <button type="button" role="tab" id="tab-mine" aria-selected="false">내 맵</button>
       </div>
       <div class="map-acts">
+        <button type="button" data-act="ranking-maps" data-tab="shared">유저맵 순위</button>
         <button type="button" id="shared-order" hidden></button>
         <button type="button" data-act="import" data-tab="mine">파일 불러오기</button>
       </div>
@@ -183,7 +184,11 @@
   </section>
 
   <section class="screen paged" id="ranking" hidden>
-    <header class="screen-top"><h2>주간 순위</h2><nav><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
+    <header class="screen-top"><h2>순위</h2><nav><button type="button" data-act="maps" id="rank-to-maps" hidden>맵 목록으로</button><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
+    <div class="tabs" id="rank-tabs" role="tablist" aria-label="순위 구분">
+      <button type="button" role="tab" id="rank-week" aria-selected="true">주간 순위</button>
+      <button type="button" role="tab" id="rank-maps" aria-selected="false">유저맵 순위</button>
+    </div>
     <p id="rank-reset" class="keys"></p>
     <p id="rank-mine" class="ye"></p>
     <div id="rank-list" class="page-list"></div>

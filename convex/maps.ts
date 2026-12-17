@@ -1,9 +1,11 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { paginationOptsValidator } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
+import { dayKey } from '../src/daily';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
 import { cleanTitle, LIMITS, parseMap, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
+import { weekKey } from '../src/week';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
@@ -12,8 +14,13 @@ import { requirePlayer, touch } from './users';
 
 export const MAPS_PER_PLAYER = 20;
 export const PAGE = 20;
-/** The most maps named as tied for a badge: far above any real tie, it keeps the read bounded. */
-const BADGE_TIES = 1000;
+/** New maps one player may share a day (in Korea). Updates of a map already shared don't count. */
+export const MAPS_PER_DAY = 3;
+/** The most maps in the latest view's 인기 맵: this week's most started. */
+const POPULAR = 4;
+/** The most maps read for the user-map ranking. */
+const LEADER_MAPS = 1000;
+const LEADERS = 50;
 const MIN_UPDATE_GAP = 3000;
 const RUN_LIFE = 2 * 3_600_000;
 /** Clock and network slack when comparing a run's length with the time it took. */
@@ -21,6 +28,12 @@ const SLACK = 4000;
 const REFRESH = '게임이 업데이트되었습니다. 새로고침해 주세요.';
 const NOT_MINE = '내가 올린 맵만 바꿀 수 있습니다.';
 const FULL = `맵은 ${MAPS_PER_PLAYER}개까지 게시할 수 있습니다.`;
+const DAY_FULL = `새 맵 공유는 하루 ${MAPS_PER_DAY}개까지예요. 내일 다시 공유해 주세요.`;
+/** New maps the player has shared today. */
+async function sharedToday(ctx: QueryCtx | MutationCtx, userId: Id<'users'>, now: number): Promise<number> {
+  const u = await ctx.db.get(userId);
+  return u?.mapDay === dayKey(now) ? u.mapsToday ?? 0 : 0;
+}
 /** A course without its name: what times belong to. */
 const course = (m: GameMap) => JSON.stringify({ ...m, title: '' });
 const mapsOf = (ctx: QueryCtx | MutationCtx, ownerId: Id<'users'>) =>
@@ -74,7 +87,10 @@ export const shareStart = mutation({
     } else {
       const mine = await mapsOf(ctx, userId);
       // At the limit, only a map that is already up (an answer that never arrived) may be handed in again.
-      if (mine.length >= MAPS_PER_PLAYER && !(await same(ctx, mine, map))) throw new ConvexError(FULL);
+      if (!(await same(ctx, mine, map))) {
+        if (mine.length >= MAPS_PER_PLAYER) throw new ConvexError(FULL);
+        if ((await sharedToday(ctx, userId, now)) >= MAPS_PER_DAY) throw new ConvexError(DAY_FULL);
+      }
       if (mine[0] && now - mine[0]._creationTime < MIN_UPDATE_GAP) throw new ConvexError('잠시 뒤 다시 시도해 주세요.');
     }
     // No cap on tries: a hard map may take many. Each try closes the ones before it, so few stay open.
@@ -151,6 +167,7 @@ export const shareSettle = internalMutation({
       const mine = await mapsOf(ctx, userId);
       target = await same(ctx, mine, map);
       if (!target && mine.length >= MAPS_PER_PLAYER) return refuse(FULL);
+      if (!target && (await sharedToday(ctx, userId, now)) >= MAPS_PER_DAY) return refuse(DAY_FULL);
     }
     let mapId: Id<'maps'>;
     if (target) {
@@ -165,6 +182,7 @@ export const shareSettle = internalMutation({
     } else {
       const bodyId = await ctx.db.insert('mapBodies', { json });
       mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0 });
+      await ctx.db.patch(userId, { mapDay: dayKey(now), mapsToday: (await sharedToday(ctx, userId, now)) + 1 });
     }
     const timeMs = timeOf(steps);
     await ctx.db.patch(runId, { status: 'done', mapId, timeMs, json: undefined });
@@ -209,6 +227,8 @@ export const remove = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const m = await own(ctx, args.id);
+    const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
+    if (week) await ctx.db.delete(week._id);
     await ctx.db.delete(m.bodyId);
     await ctx.db.delete(args.id);
     return null;
@@ -217,40 +237,41 @@ export const remove = mutation({
 
 /** Titles and authors only, newest, oldest or most completed first, a small page at a time. Open to guests. */
 /** A map's best time and who holds it: the first to reach it, and how many share it. */
-async function fastest(ctx: QueryCtx, map: Doc<'maps'>): Promise<{ best: number | null; bestBy: string | null; bestTied: number }> {
+async function fastest(ctx: QueryCtx, map: Doc<'maps'>): Promise<{ best: number | null; bestBy: string | null; bestTied: number; holder: Id<'users'> | null }> {
   const bodyId = map.bodyId;
   // At most one of the rows is the maker's old verification run, so two are enough to find the first real one.
   let top: Doc<'mapTimes'> | undefined;
   for (const r of await ctx.db.query('mapTimes').withIndex('by_body_time', (q) => q.eq('bodyId', bodyId)).take(2))
     if (!(await isValidation(ctx, r, map.ownerId))) { top = r; break; }
-  if (!top) return { best: null, bestBy: null, bestTied: 0 };
+  if (!top) return { best: null, bestBy: null, bestTied: 0, holder: null };
   const best = top.timeMs;
   const tied: Doc<'mapTimes'>[] = [];
   for (const r of await ctx.db.query('mapTimes').withIndex('by_body_time', (q) => q.eq('bodyId', bodyId).eq('timeMs', best)).take(51))
     if (tied.length < 50 && !(await isValidation(ctx, r, map.ownerId))) tied.push(r);
   const first = tied.reduce((a, b) => (b.achievedAt < a.achievedAt ? b : a), top);
-  return { best, bestBy: (await ctx.db.get(first.userId))?.nickname ?? '(탈퇴)', bestTied: tied.length };
+  return { best, bestBy: (await ctx.db.get(first.userId))?.nickname ?? '(탈퇴)', bestTied: tied.length, holder: first.userId };
 }
 
 /**
- * The badges, over all shared maps by tracked starts: every map at the highest count, and every map at the next lower
- * count. A count of zero (or none yet) earns neither.
+ * The badges, by this week's starts: of the most started few, BEST! for every one at the highest count and HOT for the
+ * rest. A map nobody started this week earns neither, so the leaders change as the week goes and start over on Monday.
  */
 async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotIds: Id<'maps'>[] }> {
-  const at = async (count: number) => (await ctx.db.query('maps').withIndex('by_rateAttempts', (q) => q.eq('rateAttempts', count)).take(BADGE_TIES)).map((m) => m._id);
-  const most = (await ctx.db.query('maps').withIndex('by_rateAttempts').order('desc').first())?.rateAttempts ?? 0;
-  if (most <= 0) return { bestIds: [], hotIds: [] };
-  const next = (await ctx.db.query('maps').withIndex('by_rateAttempts', (q) => q.lt('rateAttempts', most)).order('desc').first())?.rateAttempts ?? 0;
-  return { bestIds: await at(most), hotIds: next > 0 ? await at(next) : [] };
+  const rows = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', weekKey(Date.now()))).order('desc').take(POPULAR);
+  const most = rows[0]?.starts ?? 0;
+  return { bestIds: rows.filter((r) => r.starts === most).map((r) => r.mapId), hotIds: rows.filter((r) => r.starts < most).map((r) => r.mapId) };
 }
 
 /** A shared map as a list card shows it. */
 async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
+  const { holder: _, ...record } = await fastest(ctx, m);
+  const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   return {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
-    ...(await fastest(ctx, m)),
+    weekStarts: week?.starts ?? 0,
+    ...record,
   };
 }
 
@@ -273,13 +294,46 @@ export const list = query({
   handler: async (ctx, args) => {
     const me = await getAuthUserId(ctx);
     const opts = { ...args.paginationOpts, numItems: Math.max(1, Math.min(PAGE, Math.floor(args.paginationOpts.numItems) || PAGE)) };
-    // Popular: most completions first. A map without a count sorts below every number, so it comes last.
-    const r = args.order === 'popular'
-      ? await ctx.db.query('maps').withIndex('by_plays').order('desc').paginate(opts)
-      : await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
+    let r: { page: Doc<'maps'>[]; isDone: boolean; continueCursor: string };
+    if (args.order === 'popular') {
+      // Popular: this week's most started first. Only maps started this week are on it; one taken down is skipped.
+      const w = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', weekKey(Date.now()))).order('desc').paginate(opts);
+      const maps = await Promise.all(w.page.map((row) => ctx.db.get(row.mapId)));
+      r = { ...w, page: maps.filter((m) => m !== null) };
+    } else r = await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
     const page = await Promise.all(r.page.map((m) => listed(ctx, m, me)));
     // Judged over all maps, not this page: a page is only the latest changed.
     return { page, isDone: r.isDone, continueCursor: r.continueCursor, ...(await mostStarted(ctx)) };
+  },
+});
+
+/**
+ * The user-map ranking: players by how many shared maps they hold first place on (the first to reach the best time,
+ * as the cards name), most first; equal counts share a rank. Open to guests.
+ */
+export const leaders = query({
+  args: {},
+  returns: v.object({
+    maps: v.number(),
+    top: v.array(v.object({ rank: v.number(), nickname: v.string(), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
+    mine: v.union(v.null(), v.object({ rank: v.number(), firsts: v.number() })),
+  }),
+  handler: async (ctx) => {
+    const me = await getAuthUserId(ctx);
+    const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
+    const counts = new Map<Id<'users'>, number>();
+    for (const m of maps) {
+      const { holder } = await fastest(ctx, m);
+      if (holder) counts.set(holder, (counts.get(holder) ?? 0) + 1);
+    }
+    const sorted = [...counts].sort((a, b) => b[1] - a[1]);
+    const ranked = sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 }));
+    const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
+      const u = await ctx.db.get(r.userId);
+      return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
+    }));
+    const own = ranked.find((r) => r.userId === me);
+    return { maps: maps.length, top, mine: own ? { rank: own.rank, firsts: own.firsts } : null };
   },
 });
 

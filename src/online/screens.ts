@@ -28,16 +28,14 @@ function runnerPicture(id: string | undefined): HTMLImageElement {
   img.title = c.name;
   return img;
 }
-/** How many maps the latest view opens with, how many each press adds, and cards asked for per call. */
-/** The latest view: two pages ready at first (the badge holders and 8 on the first, 10 on the next), then 10 more. */
-const FEED_FIRST = 18;
-const FEED_MORE = 10;
-/** Maps on a page of the shared list, in two columns: headings and the button for more don't count. */
+/** Maps on a page of the shared list, in two columns: headings don't count. */
 const MAPS_PER_PAGE = 10;
+/** The latest view reads this many newest maps before showing: the first page full and the next one ready. */
+const FEED_FIRST = 16;
 const CARD_BATCH = 20;
 const emptyLatest = () => ({
   loaded: [] as SharedMapInfo[], featured: [] as SharedMapInfo[], best: new Set<string>(), hot: new Set<string>(),
-  cursor: null as string | null, done: false, shown: FEED_FIRST,
+  cursor: null as string | null, done: false,
 });
 /** A section's name in the latest view. */
 function heading(text: string): HTMLElement {
@@ -48,7 +46,7 @@ function heading(text: string): HTMLElement {
   return h;
 }
 /** The shared list's orders: each press of the button moves to the next. */
-const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '인기순' };
+const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순' };
 const NEXT_ORDER: Record<MapOrder, MapOrder> = { new: 'old', old: 'popular', popular: 'new' };
 /** How long a newly shared map wears its NEW tag. */
 const NEW_FOR = 24 * 3_600_000;
@@ -85,19 +83,50 @@ function recordedAt(at: number | undefined): HTMLTimeElement {
   return el;
 }
 
-/** A shared map's counts in one row: starts, then completions, and at the far right the share that finished. */
-function playStats(m: SharedMapInfo): HTMLElement {
+/** How hard a map has turned out, by the share of its starts that finished; too few starts don't say yet. */
+function difficulty(started: number, done: number): [tier: string, label: string] {
+  if (started < 5) return ['new', '측정 중'];
+  const r = done / started;
+  return r >= 0.5 ? ['easy', '쉬움'] : r >= 0.2 ? ['mid', '보통'] : r >= 0.05 ? ['hard', '어려움'] : ['brutal', '극악'];
+}
+
+/** A labelled value on a card: who made it, who holds first place. */
+function chip(cls: string, label: string, value: string): HTMLElement {
+  const c = document.createElement('span');
+  c.className = `chip ${cls}`;
+  const i = document.createElement('i'), b = document.createElement('b');
+  i.textContent = label;
+  b.textContent = value;
+  c.append(i, ' ', b);
+  return c;
+}
+
+/** A shared map's counts: starts, completions, this week's starts, and the completion rate as a bar in its tier's colour. */
+function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   // One period for all three, so the rate means something (the lifetime count has no record of old failed runs).
-  const started = m.rateAttempts ?? 0, done = m.rateCompletions ?? 0;
+  const started = m.rateAttempts ?? 0, done = m.rateCompletions ?? 0, rate = started ? Math.floor((done / started) * 100) : 0;
   const row = document.createElement('div');
   row.className = 'map-stats';
   row.title = '3.7.1부터 센 값이에요';
-  for (const [cls, text] of [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`], ['rate', `완주율 ${started ? `${Math.floor((done / started) * 100)}%` : '-'}`]] as const) {
+  const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
+  if (m.weekStarts) parts.push(['week', `이번 주 ${num(m.weekStarts)}`]);
+  for (const [cls, text] of parts) {
     const s = document.createElement('span');
     s.className = cls;
     s.textContent = text;
     row.append(s);
   }
+  const rateEl = document.createElement('span');
+  rateEl.className = 'rate';
+  const meter = document.createElement('span'), fill = document.createElement('i');
+  meter.className = 'meter';
+  fill.style.width = `${started ? Math.max(rate, 3) : 0}%`;
+  meter.append(fill);
+  const tag = document.createElement('em');
+  tag.className = `tier ${tier}`;
+  tag.textContent = label;
+  rateEl.append(meter, `완주율 ${started ? `${rate}%` : '-'}`, tag);
+  row.append(rateEl);
   return row;
 }
 
@@ -113,7 +142,7 @@ function cardTags(card: HTMLElement): HTMLElement {
 }
 
 /** The badges by tracked starts: what each says on hover. */
-const BADGES = { best: ['BEST!', '플레이가 가장 많은 맵'], hot: ['HOT', '플레이가 두 번째로 많은 맵'] } as const;
+const BADGES = { best: ['BEST!', '이번 주 플레이가 가장 많은 맵'], hot: ['HOT', '이번 주 플레이가 많은 맵'] } as const;
 
 /** Puts a card's badge on, after NEW or UPDATE where there is one, changes it, or (null) takes it off. */
 function markBadge(card: HTMLElement, badge: keyof typeof BADGES | null): void {
@@ -156,6 +185,8 @@ export class OnlineScreens {
   private timePages = new Pager($('mt-list'), $('mt-pager'), 10);
   private sharedPages = new Pager($('shared-list'), $('shared-pager'), MAPS_PER_PAGE);
   private sharedItems: HTMLElement[] = [];
+  /** Which board the ranking screen shows. */
+  private boardKind: 'week' | 'maps' = 'week';
   /** The latest view: every map read so far in list order, the badge holders' cards, and how far the feed is open. */
   private latest = emptyLatest();
   /** The player's own map cards, from the shelf: each has a share button to bring to life. */
@@ -166,6 +197,8 @@ export class OnlineScreens {
     $('auth-switch').addEventListener('click', () => { this.setJoining(!this.joining); this.say(''); $('auth-id').focus(); });
     this.setJoining(false);
     $('rank-logout').addEventListener('click', () => this.signOut());
+    $('rank-week').addEventListener('click', () => this.showBoard('week'));
+    $('rank-maps').addEventListener('click', () => this.showBoard('maps'));
     const form = $('nick-form') as HTMLFormElement;
     form.addEventListener('submit', (e) => { e.preventDefault(); void this.rename(); });
     ($('map-rename-title') as HTMLInputElement).maxLength = LIMITS.title;
@@ -314,13 +347,26 @@ export class OnlineScreens {
     if (!$('maps').hidden) void this.refreshMaps();
   }
 
-  openRanking(): void {
+  /** The ranking screen on one of its boards; `fromMaps` offers the way back to the map list. */
+  openRanking(kind: 'week' | 'maps' = 'week', fromMaps = false): void {
     this.say('');
+    $('rank-to-maps').hidden = !fromMaps;
+    this.showBoard(kind);
     this.refresh();
+  }
+
+  private showBoard(kind: 'week' | 'maps'): void {
+    if (this.boardKind !== kind) this.rankPages.set([note('불러오는 중입니다.')]);
+    this.boardKind = kind;
+    $('rank-week').setAttribute('aria-selected', String(kind === 'week'));
+    $('rank-maps').setAttribute('aria-selected', String(kind === 'maps'));
+    $('rank-mine').textContent = '';
+    if (!$('ranking').hidden) void this.refreshBoard();
   }
 
   private countdown(): void {
     const el = $('rank-reset');
+    if (this.boardKind !== 'week') return;
     if (!this.online) { el.textContent = ''; return; }
     const now = this.online.now();
     const left = Math.max(0, Math.floor((weekEnd(now) - now) / 1000));
@@ -332,6 +378,7 @@ export class OnlineScreens {
   }
 
   async refreshBoard(): Promise<void> {
+    if (this.boardKind === 'maps') { await this.refreshLeaders(); return; }
     const mine = $('rank-mine');
     this.countdown();
     if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
@@ -373,6 +420,40 @@ export class OnlineScreens {
       this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note('이번 주 기록이 아직 없습니다. 첫 주자가 되어 보세요!')], true);
       mine.textContent = b.mine ? `내 순위 ${b.mine.rank === null ? '1000위 밖' : `${b.mine.rank}위`} · ${num(b.mine.score)}점`
         : this.signedIn ? '이번 주 내 기록이 없습니다.' : '로그인하고 달리면 순위에 오릅니다.';
+    } catch (e) {
+      if (ticket !== this.ticket) return;
+      this.rankPages.set([note(errorText(e))]);
+      mine.textContent = '';
+    }
+  }
+
+  /** Players by how many shared maps they hold first place on. */
+  private async refreshLeaders(): Promise<void> {
+    const mine = $('rank-mine'), info = $('rank-reset');
+    info.textContent = '공유 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.';
+    if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
+    const ticket = ++this.ticket;
+    try {
+      const b = await this.online.mapLeaders();
+      if (ticket !== this.ticket || this.boardKind !== 'maps') return;
+      const tied = tieBoard(b.top, `${num(b.top[0]?.firsts ?? 0)}개 맵 1등`);
+      const rows = b.top.map((r) => {
+        const row = document.createElement('div');
+        row.className = r.mine ? 'rank time leader me' : 'rank time leader';
+        if (tied && r.rank === 1) row.classList.add('tied');
+        if (r.rank <= 3) row.dataset.top = String(r.rank);
+        for (const [cls, t] of [['rank-place', String(r.rank)], ['rank-nick', r.nickname], ['rank-record', `${num(r.firsts)}개 맵 1등`]] as const) {
+          const s = document.createElement('span');
+          s.className = cls;
+          s.textContent = t;
+          if (cls === 'rank-nick') { s.title = t; s.prepend(runnerPicture(r.costume)); }
+          row.append(s);
+        }
+        return row;
+      });
+      info.textContent = `공유 맵 ${num(b.maps)}개 · 맵마다 1등(가장 빠른 기록을 먼저 낸 사람)을 세어요.`;
+      this.rankPages.set(b.top.length ? [...(tied ? [tied] : []), ...rows] : [note('아직 1등 기록이 있는 맵이 없어요.')], true);
+      mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${num(b.mine.firsts)}개 맵 1등` : this.signedIn ? '아직 1등인 맵이 없어요. 도전해 보세요!' : '로그인하고 맵을 완주하면 순위에 올라요.';
     } catch (e) {
       if (ticket !== this.ticket) return;
       this.rankPages.set([note(errorText(e))]);
@@ -466,18 +547,19 @@ export class OnlineScreens {
     $('shared-order').hidden = !this.online;
     $('shared-order').textContent = ORDER_NAMES[this.order];
     this.shelf();
+    this.sharedPages.more = null;
     if (!this.online) {
       this.sharedPages.set([note(this.connecting ? '온라인에 연결하는 중입니다.' : '온라인 공유는 준비하고 있습니다. 맵 파일을 내려받아 주고받을 수 있어요.')]);
       return;
     }
     const ticket = ++this.mapTicket;
-    // The latest view has the badge holders over the newest maps; every view is shown a page at a time.
-    const latest = this.order === 'new';
+    // The latest view has this week's most played over the newest maps; every view is shown a page at a time, and
+    // turning past the last page read fetches more.
     this.sharedPages.set([note('불러오는 중입니다.')]);
-    if (!latest) { await this.page(null, ticket); return; }
+    if (this.order !== 'new') { this.sharedItems = []; await this.page(null, ticket); return; }
     this.latest = emptyLatest();
     try {
-      await this.fill(ticket);
+      await this.fill(ticket, FEED_FIRST);
       if (ticket === this.mapTicket) this.showLatest(false);
     } catch (e) {
       if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]);
@@ -490,11 +572,11 @@ export class OnlineScreens {
     return s.loaded.filter((m) => !s.best.has(m.id) && !s.hot.has(m.id));
   }
 
-  /** Reads pages until the feed has as many maps as are open (or there are no more), then the badge holders' cards. */
-  private async fill(ticket: number): Promise<void> {
+  /** Reads pages until the feed has `want` maps (or there are no more), then the badge holders' cards. */
+  private async fill(ticket: number, want: number): Promise<void> {
     const s = this.latest, online = this.online!;
     let read = false;
-    while (!s.done && (!read || this.feed().length < s.shown)) {
+    while (!s.done && (!read || this.feed().length < want)) {
       const r = await online.listMaps('new', s.cursor);
       if (ticket !== this.mapTicket) return;
       read = true;
@@ -506,7 +588,6 @@ export class OnlineScreens {
       s.cursor = r.continueCursor;
       s.done = r.isDone;
     }
-    // Every holder is shown, however many tie, wherever in the list they are; asked for in small batches.
     const ids = [...s.best, ...s.hot], cards: SharedMapInfo[] = [];
     for (let i = 0; i < ids.length; i += CARD_BATCH) {
       cards.push(...await online.mapCards(ids.slice(i, i + CARD_BATCH)));
@@ -515,72 +596,46 @@ export class OnlineScreens {
     s.featured = cards;
   }
 
-  /** The badge holders (BEST! first, then HOT, the latest changed first), then the newest maps and the way to more. */
+  /** This week's most played (BEST! first, then by plays this week), then the newest maps. */
   private showLatest(keep: boolean): void {
-    const s = this.latest;
+    const s = this.latest, ticket = this.mapTicket;
     const card = (m: SharedMapInfo) => {
       const el = this.card(m);
       markBadge(el, s.best.has(m.id) ? 'best' : s.hot.has(m.id) ? 'hot' : null);
       return el;
     };
-    const rank = (m: SharedMapInfo) => (s.best.has(m.id) ? 0 : 1);
-    const top = [...s.featured].sort((a, b) => rank(a) - rank(b) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).map(card);
-    const all = this.feed(), feed = all.slice(0, s.shown).map(card);
-    const items = [...(top.length ? [heading('인기 맵'), ...top, ...(feed.length ? [heading('최신 맵')] : [])] : []), ...feed];
-    if (all.length > s.shown || !s.done) {
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'more';
-      more.dataset.extra = '1';
-      more.textContent = `${FEED_MORE}개 더 보기`;
-      more.addEventListener('click', () => { more.disabled = true; void this.openMore(more); });
-      items.push(more);
-    }
+    const top = [...s.featured].sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0)).map(card);
+    const feed = this.feed().map(card);
+    const items = [...(top.length ? [heading('이번 주 인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
     this.sharedItems = items;
+    this.sharedPages.more = s.done ? null : async () => {
+      try {
+        await this.fill(ticket, this.feed().length + MAPS_PER_PAGE);
+        if (ticket === this.mapTicket) this.showLatest(true);
+      } catch (e) { if (ticket === this.mapTicket) this.tell(errorText(e)); }
+    };
     this.sharedPages.set(items.length ? items : [note('아직 공유된 맵이 없습니다.')], keep);
   }
 
-  private async openMore(button: HTMLButtonElement): Promise<void> {
-    const ticket = this.mapTicket, s = this.latest, before = s.shown;
-    s.shown += FEED_MORE;
-    try {
-      // What is already read is enough unless the feed runs short of it.
-      if (this.feed().length < s.shown && !s.done) await this.fill(ticket);
-      if (ticket === this.mapTicket) this.showLatest(true);
-    } catch (e) {
-      if (ticket !== this.mapTicket) return;
-      s.shown = before;
-      button.disabled = false;
-      this.tell(errorText(e));
-    }
-  }
-
+  /** The oldest first or this week's most played: one page read after another, as the pages are turned. */
   private async page(cursor: string | null, ticket: number): Promise<void> {
     try {
       const r = await this.online!.listMaps(this.order, cursor);
       if (ticket !== this.mapTicket) return;
-      // More maps replace the button that fetched them, at the end of the last page.
-      const items = cursor === null ? [] : this.sharedItems.slice(0, -1);
-      items.push(...r.page.map((m) => this.card(m)));
+      const items = [...this.sharedItems, ...r.page.map((m) => this.card(m))];
       // Each answer carries the leaders as they are now: cards already loaded follow it too.
       const best = new Set(r.bestIds ?? []), hot = new Set(r.hotIds ?? []);
       for (const item of items) {
         const id = item.dataset.mapId;
         if (id) markBadge(item, best.has(id) ? 'best' : hot.has(id) ? 'hot' : null);
       }
-      if (!r.isDone) {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'more';
-        more.dataset.extra = '1';
-        more.textContent = '공유 맵 더 불러오기';
-        more.addEventListener('click', () => { more.disabled = true; void this.page(r.continueCursor, ticket); });
-        items.push(more);
-      }
       this.sharedItems = items;
-      this.sharedPages.set(items.length ? items : [note('아직 공유된 맵이 없습니다.')], cursor !== null);
+      this.sharedPages.more = r.isDone ? null : () => this.page(r.continueCursor, ticket);
+      const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : '아직 공유된 맵이 없습니다.';
+      this.sharedPages.set(items.length ? items : [note(empty)], cursor !== null);
     } catch (e) {
-      if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]);
+      if (ticket !== this.mapTicket) return;
+      if (cursor === null) this.sharedPages.set([note(errorText(e))]); else this.tell(errorText(e));
     }
   }
 
@@ -652,16 +707,18 @@ export class OnlineScreens {
     }
     buttons.push(...play);
     // Who made it, and apart from that, who holds its record: never read as one person.
-    const holder = m.bestBy ? ` ${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
-    // One line where it fits, wrapping where it doesn't (never cut short): who made it, the record and who holds it.
-    // Who made it and who holds first place, each named as such; each part held together (no-break spaces), the dot
-    // kept at the end of a line, so a wrap falls only between them.
-    const keep = (t: string) => t.replaceAll(' ', '\u00a0');
-    const parts = [`제작 ${m.author}${m.mine ? '(나)' : ''}`, m.best === null ? '1등 없음' : `1등 ${[holder.trim(), timeText(m.best)].filter(Boolean).join(' ')}`];
+    const holder = m.bestBy ? `${m.bestBy}${(m.bestTied ?? 1) > 1 ? ` 외 ${(m.bestTied ?? 1) - 1}명` : ''}` : '';
+    const maker = `${m.author}${m.mine ? '(나)' : ''}`, record = m.best === null ? '없음' : [holder, timeText(m.best)].filter(Boolean).join(' ');
     this.makers.set(m.id, m.author);
-    const card = mapCard(shownTitle(m.title, m.author), parts.map(keep).join('\u00a0· '), buttons);
+    const card = mapCard(shownTitle(m.title, m.author), `제작 ${maker} · 1등 ${record}`, buttons);
     card.dataset.mapId = m.id;
-    card.firstElementChild!.append(playStats(m));
+    // Each name on a chip of its own: the maker's and, in gold, first place's.
+    const people = card.querySelector('small')!;
+    people.className = 'map-people';
+    people.replaceChildren(chip('maker', '제작', maker), chip(m.best === null ? 'crown none' : 'crown', '1등', record));
+    const [tier, label] = difficulty(m.rateAttempts ?? 0, m.rateCompletions ?? 0);
+    card.dataset.tier = tier;
+    card.firstElementChild!.append(playStats(m, tier, label));
     // For a day: UPDATE after its content changed (so its times began again with the maker's), else NEW after it was
     // first shared.
     const now = this.online?.now() ?? Date.now();

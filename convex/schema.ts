@@ -17,6 +17,8 @@ export default defineSchema({
     welcomed: v.optional(v.boolean()), badge: v.optional(v.string()),
     // Attendance: the last day (in Korea) checked in, and how many days in a row up to it.
     checkInDay: v.optional(v.string()), streak: v.optional(v.number()),
+    // New maps shared on one day (in Korea): the day, and how many so far. Taking one down doesn't give its place back.
+    mapDay: v.optional(v.string()), mapsToday: v.optional(v.number()),
   }).index('by_nickKey', ['nickKey']).index('by_lastActive', ['lastActiveAt']),
 
   // One issued run. It can be handed in once, by the player it was issued to.
@@ -52,6 +54,9 @@ export default defineSchema({
     // When a verified update last changed the content (and so began its times anew); absent if it never has.
     contentUpdatedAt: v.optional(v.number()),
   }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts']),
+  // Public starts of each map over one ranking week (Monday 00:00 KST): what BEST!, HOT and 주간 인기순 go by.
+  mapWeeks: defineTable({ week: v.string(), mapId: v.id('maps'), starts: v.number() })
+    .index('by_week_starts', ['week', 'starts']).index('by_week_map', ['week', 'mapId']),
   // A map's content. A change makes a new one, so that times always belong to what was played.
   mapBodies: defineTable({ json: v.string() }),
 

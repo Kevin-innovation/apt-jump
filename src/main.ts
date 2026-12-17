@@ -425,8 +425,9 @@ function act(a: Act): void {
       // After a run of a shared map, its own board instead of the weekly one.
       const board = phase === 'result' && mode.kind === 'map' ? mode.shared ?? mode.share?.sharedId ?? undefined : undefined;
       if (board) { ui.show('maptimes'); onlineUi.openTimes(board); break; }
-      if (ui.screen === 'welcome') firstVisit.dismiss(); ui.show('ranking'); onlineUi.openRanking(); break;
+      if (ui.screen === 'welcome') firstVisit.dismiss(); ui.show('ranking'); onlineUi.openRanking('week', false); break;
     }
+    case 'ranking-maps': ui.show('ranking'); onlineUi.openRanking('maps', true); break;
     case 'newmap': openEditor(blankMap(), null); break;
     case 'import': mapScreen.pickFile(); break;
     case 'ed-save': saveMap(); break;
