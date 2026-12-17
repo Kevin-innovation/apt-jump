@@ -382,11 +382,11 @@
     <nav id="shop-pager"></nav>
   </section>
 
-  <section class="screen" id="notices" hidden>
-    <header class="screen-top"><h2>알림</h2><nav><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
+  <dialog id="notices" class="notice-pop" aria-labelledby="notice-head">
+    <header><h2 id="notice-head">알림</h2><button type="button" id="notice-close" aria-label="닫기">✕</button></header>
     <ol id="notice-list" class="notice-list" aria-label="받은 알림"></ol>
-    <p class="keys">내 맵에 온 하트 · 서버가 준 도전과제와 칭호 · 주간 보상 · 신고로 내려간 맵을 알려요. 최근 50개까지 보관해요.</p>
-  </section>
+    <p class="notice-foot">하트 · 도전과제와 칭호 · 주간 보상 · 내려간 맵 소식을 최근 50개까지 보관해요.</p>
+  </dialog>
 
   <section class="screen paged" id="daily" hidden>
     <header class="screen-top"><h2>오늘의 미션</h2><nav><button type="button" data-act="home" class="primary">타이틀로</button></nav></header>
