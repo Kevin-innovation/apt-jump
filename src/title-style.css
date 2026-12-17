@@ -186,3 +186,26 @@
 @keyframes title-eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @keyframes title-rise { 0% { transform: translateY(20%); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-90%); opacity: 0; } }
 @keyframes title-skid { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+
+/* A title shown large: the plaque grows from small to the size the screen allows, by transform only. */
+.title-zoomable { cursor: zoom-in; }
+.title-zoomable:focus-visible { outline: 3px solid #7dfff0; outline-offset: 3px; }
+.title-zoom {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 0;
+  background: radial-gradient(circle at 50% 45%, #2a1650ee, #0a0618f2 70%); cursor: zoom-out; outline: none;
+}
+.title-zoom-plaque.title-fx {
+  display: inline-block; padding: 6px 16px; font-size: 18px; line-height: 1.4;
+  transform: scale(var(--zoom, 2)); margin: calc(1.2em * var(--zoom, 2)) 0 calc(1.3em * var(--zoom, 2));
+}
+.title-zoom-rarity { margin: 0; font-size: 20px; letter-spacing: .1em; color: #fff6e0; }
+.title-zoom-rarity.rarity-1 { color: #c9c2d8; } .title-zoom-rarity.rarity-2 { color: #8fe07a; } .title-zoom-rarity.rarity-3 { color: #7fb8ff; }
+.title-zoom-rarity.rarity-4 { color: #d39bff; } .title-zoom-rarity.rarity-5 { color: #ffb347; } .title-zoom-rarity.rarity-6 { color: #ffe066; }
+.title-zoom-rarity.rarity-7 { color: #ffffff; text-shadow: -1px 0 #ff4f9a, 1px 0 #4ff0ff, 0 0 8px #7dfff0; }
+.title-zoom-hint { margin: 10px 0 0; font-size: 13px; color: #a99bd6; }
+@media (prefers-reduced-motion: no-preference) {
+  .title-zoom-plaque.title-fx { animation: title-zoom-in .32s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .title-zoom { animation: title-zoom-fade .2s ease-out both; }
+}
+@keyframes title-zoom-in { from { transform: scale(.4); opacity: 0; } }
+@keyframes title-zoom-fade { from { opacity: 0; } }

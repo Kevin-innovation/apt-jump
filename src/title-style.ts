@@ -17,6 +17,12 @@ const FIXED: Record<string, TitleLook> = {
   'duo-night': { theme: 'duo', rank: 4 },
   'duo-spotlight': { theme: 'duo', rank: 5 },
   crown: { theme: 'crown', rank: 6 },
+  debut: { theme: 'runs', rank: 1 },
+  horizon: { theme: 'distance', rank: 6 },
+  'duo-drummer': { theme: 'duo', rank: 3 },
+  'duo-glider': { theme: 'duo', rank: 4 },
+  'duo-breaker': { theme: 'duo', rank: 5 },
+  'duo-wind': { theme: 'duo', rank: 5 },
   ...Object.fromEntries(TRANSCENDENT.map(([id, , stat]) => [id, { theme: stat, rank: 7 }])),
 };
 const ALL_ROUNDER_RANK: readonly TitleLook['rank'][] = [2, 3, 4, 5, 5];
@@ -42,3 +48,48 @@ export function titleClasses(idOrName: string): string[] {
   return look ? ['title-fx', `title-theme-${look.theme}`, `title-rank-${look.rank}`] : [];
 }
 export function titleLook(id: string): TitleLook | null { return BY_ID.get(id) ?? null; }
+
+/**
+ * Shows a title's plaque large over everything, as it really looks, with its rarity under it. Any press or Esc
+ * closes it and gives the focus back.
+ */
+export function zoomTitle(idOrName: string, name: string): void {
+  const look = BY_ID.get(idOrName) ?? BY_NAME.get(idOrName);
+  if (!look) return;
+  const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = document.createElement('div');
+  box.className = 'title-zoom';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', `칭호 ${name}`);
+  box.tabIndex = -1;
+  const plaque = document.createElement('div');
+  plaque.className = 'title-zoom-plaque';
+  plaque.classList.add(...titleClasses(idOrName));
+  plaque.textContent = name;
+  const rarity = document.createElement('p');
+  rarity.className = `title-zoom-rarity rarity-${look.rank}`;
+  rarity.textContent = `${'◆'.repeat(look.rank)} ${RARITY[look.rank - 1]}`;
+  const hint = document.createElement('p');
+  hint.className = 'title-zoom-hint';
+  hint.textContent = '눌러서 닫기';
+  box.append(plaque, rarity, hint);
+  const close = () => { box.remove(); back?.focus({ preventScroll: true }); };
+  box.addEventListener('click', close);
+  box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } });
+  document.body.append(box);
+  // As large as the screen allows, up to three times: the pixels of its frame grow with it.
+  box.style.setProperty('--zoom', String(Math.max(1, Math.min(3, (window.innerWidth * 0.86) / Math.max(1, plaque.offsetWidth)))));
+  box.focus();
+}
+
+/** Makes an element showing a title open its zoomed view when pressed. */
+export function zoomable(el: HTMLElement, idOrName: string, name: string): void {
+  if (!BY_ID.has(idOrName) && !BY_NAME.has(idOrName)) return;
+  el.classList.add('title-zoomable');
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', `${name} 크게 보기`);
+  el.addEventListener('click', (e) => { e.stopPropagation(); zoomTitle(idOrName, name); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomTitle(idOrName, name); } });
+}

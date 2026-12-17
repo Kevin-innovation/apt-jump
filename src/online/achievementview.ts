@@ -1,7 +1,7 @@
 import './achievementview.css';
 import { ACHIEVEMENTS, achievementReward, TITLES, type AchievementStat } from '../achievements';
 import { statIcon } from '../badges';
-import { achievementRank, RARITY, titleClasses, titleLook } from '../title-style';
+import { achievementRank, RARITY, titleClasses, titleLook, zoomable } from '../title-style';
 
 export interface AchievementCatalog {
   participants: number;
@@ -372,6 +372,7 @@ export class AchievementView {
     plaque.classList.add(...titleClasses(id));
     plaque.title = name;
     plaque.append(el('span', 'achievement-title-name', name));
+    zoomable(plaque, id, name);
     return plaque;
   }
 

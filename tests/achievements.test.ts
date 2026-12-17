@@ -7,6 +7,7 @@ import type { MutationCtx } from '../convex/_generated/server';
 import schema from '../convex/schema';
 import { awardVerified } from '../convex/achievements';
 import { ACHIEVEMENTS, TITLES, type VerifiedRunStats } from '../src/achievements';
+import { titleLook } from '../src/title-style';
 
 // Same identity shortcut as the other Convex tests; the real auth flows live in auth.test.ts.
 vi.mock('@convex-dev/auth/server', async (original) => ({
@@ -37,11 +38,15 @@ describe('achievements', () => {
   it('refuses forged claims and players who cannot play', async () => {
     const { t, player } = await setup();
     const guest = await t.query(ach.catalog, {});
-    expect(ACHIEVEMENTS).toHaveLength(98);
-    expect(TITLES).toHaveLength(62);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(98);
-    expect(new Set(TITLES.map((x) => x.id)).size).toBe(62);
-    expect(new Set(TITLES.map((x) => x.name)).size).toBe(62);
+    expect(ACHIEVEMENTS).toHaveLength(102);
+    expect(TITLES).toHaveLength(69);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(102);
+    expect(new Set(TITLES.map((x) => x.id)).size).toBe(69);
+    expect(new Set(TITLES.map((x) => x.name)).size).toBe(69);
+    // Pages of three across: every rarity's titles and every stat's achievements a multiple of three.
+    const count = (keys: string[]) => Object.values(keys.reduce<Record<string, number>>((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {}));
+    expect(count(TITLES.map((x) => String(titleLook(x.id)?.rank))).every((n) => n % 3 === 0)).toBe(true);
+    expect(count(ACHIEVEMENTS.map((a) => a.stat)).every((n) => n % 3 === 0)).toBe(true);
     // Players have these equipped: they must keep existing.
     const stats = ['runs', 'score', 'distance', 'slides', 'stomps', 'maxCombo', 'perfects'];
     const kept = ['runner', 'slipper', 'legend', 'runs-tier7', ...stats.flatMap((s) => [1, 3, 5].map((n) => `${s}-tier${n}`)),
@@ -50,8 +55,8 @@ describe('achievements', () => {
     expect(TITLES.map((x) => x.id)).toEqual(expect.arrayContaining(kept));
     const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
     expect(TITLES.every((x) => x.requires.every((need) => ids.has(need)))).toBe(true);
-    expect(guest.achievements).toHaveLength(98);
-    expect(guest.titles).toHaveLength(62);
+    expect(guest.achievements).toHaveLength(102);
+    expect(guest.titles).toHaveLength(69);
     expect(guest.participants).toBe(0);
     expect(guest.achievements.find((a: { id: string }) => a.id === 'first-run'))
       .toMatchObject({ unlocked: false, progress: 0, earned: 0, percent: 0 });
