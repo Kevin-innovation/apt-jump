@@ -18,6 +18,10 @@ export function gradeOf(points: number): number {
   return g;
 }
 
+/** How points are earned, and where each grade starts: the guide shown with the makers' board. */
+export const MAKER_GUIDE = `내 맵을 다른 사람이 완주 +${MAKER_POINTS.clear} · 하트 +${MAKER_POINTS.heart} · 오늘의 도전 선정 +${MAKER_POINTS.pick} · 추천 +${MAKER_POINTS.feature[1]} · 명예 +${MAKER_POINTS.feature[2]}`;
+export const GRADE_STEPS = GRADES.slice(1).map((g) => `${g.name} ${g.min}점(코인 ${g.coins.toLocaleString('ko-KR')})`).join(' → ');
+
 /** The grade's name, and how far the next one is. */
 export function gradeLine(points: number): string {
   const g = gradeOf(points), next = GRADES[g + 1];

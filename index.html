@@ -62,9 +62,12 @@
       <li class="g-perfect"><kbd data-key="perfect">착지 직후</kbd><b>퍼펙트</b><span>가속 5단계 · 발밑 칸</span></li>
       <li class="g-slide"><kbd data-key="slide">↓</kbd><b>슬라이드</b><span>상자 부수기 · 배관 밑</span></li>
     </ul>
+    <div class="title-hero">
+      <button type="button" data-act="maps" id="title-maps" class="hero hero-maps"><span class="new-tag" id="maps-new" aria-hidden="true" hidden>NEW</span><b>유저 맵</b><small>오늘의 도전 · 추천 맵</small></button>
+      <button type="button" data-act="newmap" class="hero hero-make"><b>맵 만들기</b><small>링 · 점프대 · 포털</small></button>
+      <button type="button" data-act="start" class="hero hero-run"><b>달리기</b><small>무한 도시 · 주간 순위</small></button>
+    </div>
     <nav>
-      <button type="button" data-act="start" class="primary">달리기 시작</button>
-      <button type="button" data-act="maps" id="title-maps">유저 맵<span class="new-tag" id="maps-new" aria-hidden="true" hidden>NEW</span></button>
       <button type="button" data-act="ranking">순위</button>
       <button type="button" data-act="achievements">도전과제</button>
       <button type="button" data-act="login" id="title-account">로그인</button>
@@ -347,6 +350,7 @@
     <div class="ed-tabs"><button type="button" data-edtab="tools" aria-pressed="true">도구</button><button type="button" data-edtab="form" aria-pressed="false">구간 설정</button></div>
     <div id="ed-tools" role="toolbar" aria-label="도구"></div>
     <p id="ed-help" class="keys"></p>
+    <div id="ed-tip" class="ed-tip" role="tooltip" hidden></div>
     <div id="ed-problems" class="ed-popover" hidden></div>
     <div id="ed-toast" class="ed-toast" role="status" aria-live="polite"></div>
     <div class="ed-form">
@@ -425,6 +429,9 @@
       <p><b class="pk">피버 타임</b>콤보 20부터는 얻는 점수가 피버 게이지를 채워요. 가득 차면 8초 동안 모든 점수 2배! 새 랩에 들어서도 바로 피버.</p>
       <p><b style="color:#ff8fa3">콤보 세이브 ♥</b>콤보 5 이상이 끊길 때 한 칸을 써서 지켜 줘요. 다이아 3개마다, 또는 콤보 부적으로 1칸 (최대 3칸).</p>
       <p><b class="ye">콤보 정산 · 퍼펙트</b>구역 경계를 콤보 10 이상으로 넘으면 정산 보너스. 퍼펙트 착지는 콤보 시간을 5초로 채워요. 시간이 1초 남으면 빨갛게 깜빡여요.</p>
+      <p><b style="color:#ff9be6">오늘의 도전</b>매일 「오늘의 맵」, 매주 「주간 도전 맵」이 뽑혀요. 처음 완주하면 코인 +300 / +1500. 첫 화면 칩에서 확인해요.</p>
+      <p><b style="color:#e8ecf8">숨은 코인 · 별</b>유저 맵마다 숨은 코인이 3개까지 있어요. 먹고 완주하면 코인 100씩. 처음 완주하면 맵 난이도만큼 별을 받아요.</p>
+      <p id="rule-maker"><b class="ye">제작자 등급</b></p>
       <p><b class="cy">랩 이벤트</b>2km마다 랩이 바뀌어요. 강풍(상승 기류 하늘길) → 정전(동전 점수 2배) → 폭우(물웅덩이에서 ↓ 가속) → 균열(1초 넘게 서 있으면 무너짐) 순서로 돌아요.</p>
     </div>
   </section>

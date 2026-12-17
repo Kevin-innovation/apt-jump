@@ -454,6 +454,12 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #ed-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4em, 1fr)); gap: 5px; overflow: visible; padding: 2px; }
 #ed-tools button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: 4px 2px; min-width: 0; }
 #ed-tools button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; }
+.ed-tip { position: fixed; z-index: 40; max-width: 260px; padding: 8px 10px; background: #1a1230f2; border: 2px solid #7dfff0; box-shadow: 3px 3px 0 #140c2e; pointer-events: none; }
+.ed-tip .tip-head { display: flex; align-items: center; gap: 8px; }
+.ed-tip .tip-head .tool-pic { position: static; inset: auto; height: 22px; width: auto; image-rendering: pixelated; }
+.ed-tip .tip-head b { color: #fff6e0; font-size: 14px; }
+.ed-tip kbd { margin-left: auto; padding: 0 5px; font: inherit; font-size: 11px; color: #1a1230; background: #7dfff0; }
+.ed-tip p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: #d8d0f0; }
 #ed-tools .tool-pic { position: static; inset: auto; height: 22px; width: auto; max-width: 40px; image-rendering: pixelated; }
 .ed-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); gap: 6px; }
 .ed-form > button { width: 100%; }
@@ -585,7 +591,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #title-maps { position: relative; }
 #title-maps > .new-tag { top: 0; left: 0; line-height: 14px; pointer-events: none; }
 /* While it shows, the name sits below the label's line: they never share a row, however narrow the button. */
-#title-maps:has(> .new-tag:not([hidden])) { padding: 14px 4px 0; line-height: 1.2; }
+
 
 /* Why sharing takes a run, over the shelf. */
 #share-confirm { position: fixed; inset: 0; z-index: 8; display: grid; justify-items: center; overflow: auto; padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); background: #0a0618cc; }
@@ -1082,3 +1088,26 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 
 /* 3.20.0: the maker's grade on the profile. */
 .profile-grade { margin: 6px 0 0; font-size: 12px; color: #ffd85a; text-align: center; }
+
+/* 3.22.0: the title leads with what most players come for: user maps, making one, then the endless run. */
+#title .title-hero { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; width: min(620px, 100%); }
+#title .hero { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 78px; padding: 10px 6px; border-width: 3px; box-shadow: 4px 4px 0 #140c2e; }
+#title .hero b { font-size: clamp(17px, 4.4vw, 24px); line-height: 1.1; white-space: nowrap; }
+#title .hero small { font-size: clamp(10px, 2.6vw, 13px); line-height: 1.2; white-space: nowrap; opacity: .9; }
+#title .hero-maps { background: linear-gradient(#ff5fae, #c8327f); border-color: #ffd0f2; color: #fff; }
+#title .hero-make { background: linear-gradient(#2fb7a8, #1f7f86); border-color: #7dfff0; color: #fff; }
+#title .hero-run { background: linear-gradient(#5a4a90, #3a2c66); border-color: #b8a8ff; color: #fff6e0; }
+#title .hero:hover, #title .hero:focus-visible { transform: translate(-1px, -2px); box-shadow: 5px 6px 0 #140c2e; outline: 3px solid #ffd85a; outline-offset: 2px; }
+#title .hero:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #140c2e; }
+#title .hero > .new-tag { top: -2px; left: -2px; }
+#title nav { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(620px, 100%); }
+#title nav button { height: 40px; min-height: 40px; font-size: clamp(12px, 2.8vw, 16px); }
+@media (prefers-reduced-motion: reduce) { #title .hero:hover, #title .hero:focus-visible, #title .hero:active { transform: none; } }
+
+/* The palette in boxes, one per group, flowing side by side: a heading over a row of same-size tiles. */
+#editor #ed-tools { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; }
+#ed-tools .tool-set { display: grid; gap: 3px; padding: 3px 4px 4px; background: #1d1640; border: 1px solid #3d3170; }
+#ed-tools .tool-set h4 { margin: 0; padding: 0 2px; font-size: 11px; line-height: 1.3; color: #ffd85a; letter-spacing: .04em; }
+#ed-tools .tool-row { display: flex; flex-wrap: wrap; gap: 4px; }
+#ed-tools .tool-row button { width: 5.9em; min-height: 48px; }
+@media (max-width: 760px), (max-height: 560px) { #ed-tools .tool-row button { width: 4.4em; min-height: 42px; } }

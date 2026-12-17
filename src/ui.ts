@@ -1,4 +1,5 @@
-import { drawPower, powerColor } from './art';
+import { drawGate, drawOrb, drawPad, drawPower, powerColor } from './art';
+import { GRADE_STEPS, MAKER_GUIDE } from './maker';
 import { COMBO_TIME, FEVER_COMBO, FEVER_MULTS, FEVER_TIME, SAVED_COMBO, type Game } from './game';
 import { LAP_EVENT_NAMES, LAP_EVENT_TEXT } from './progression';
 import { POWER_KINDS, POWER_NAMES, POWER_TEXT, POWER_TIME, type PowerKind } from './items';
@@ -110,6 +111,25 @@ export class UI {
       row.append(this.picture(kind), words);
       cards.push(row);
     }
+    // What made maps (and the endless city) have to jump with and speed through.
+    const things: [string, string, string, (g: CanvasRenderingContext2D) => void][] = [
+      ['노랑 점프 링', '#ffd85a', '공중에서 링에 닿은 채 점프하면 높이 뛰어요. 2단 점프를 아끼고 콤보 +1', (g) => drawOrb(g, 9, 9, 'yellow', 0)],
+      ['분홍 점프 링', '#ff7ad9', '닿은 채 점프하면 짧게 뛰어요. 콤보 +1', (g) => drawOrb(g, 9, 9, 'pink', 0)],
+      ['파랑 점프 링', '#5ab8ff', '닿은 채 점프하면 아래로 내리꽂혀요. 콤보 +1', (g) => drawOrb(g, 9, 9, 'blue', 0)],
+      ['노랑 · 분홍 점프대', '#ffd85a', '밟고 지나가면 저절로 튀어 올라요. 노랑은 높이, 분홍은 낮게', (g) => { drawPad(g, 2, 13, 'yellow', 0); }],
+      ['속도 포털', '#ff7ad9', '지나가면 속도가 감속 ×0.8 · 보통 ×1 · 가속 ×1.3으로 바뀌어요. 골든 러시는 가속 포털로 시작해요', (g) => drawGate(g, 9, 19, 19, 'fast', 0)],
+    ];
+    for (const [title, color, text, draw] of things) {
+      const row = document.createElement('div'), words = document.createElement('p'), name = document.createElement('b'), c = document.createElement('canvas');
+      c.className = 'pic'; c.width = c.height = 19;
+      const g = c.getContext('2d');
+      if (g) draw(g);
+      name.textContent = title; name.style.color = color;
+      words.append(name, document.createElement('br'), text);
+      row.append(c, words);
+      cards.push(row);
+    }
+    $('rule-maker').append(`${MAKER_GUIDE}점. ${GRADE_STEPS}`);
     // The rules come after the items, on the same pages.
     for (const rule of $('rule-list').querySelectorAll('p')) { rule.classList.add('rule'); cards.push(rule); }
     this.paged('items', 'item-list', 'items-pager').set(cards);
