@@ -29,7 +29,7 @@ export interface MapLeaders { maps: number; top: { rank: number; nickname: strin
 export interface MapVersion { bodyId: string; title: string; sharedAt: number }
 /** `achievedAt` is when that time was set (epoch ms); absent from a server of before it was sent. */
 export interface MapBoard { title: string; top: { rank: number; nickname: string; timeMs: number; achievedAt?: number; mine: boolean }[]; mine: { rank: number | null; timeMs: number; achievedAt?: number } | null }
-export interface SharedPage { page: SharedMapInfo[]; isDone: boolean; continueCursor: string; /** Ids of all maps, on any page, with the most tracked starts (BEST!) and with the next lower count (HOT). */ bestIds?: string[]; hotIds?: string[] }
+export interface SharedPage { page: SharedMapInfo[]; isDone: boolean; continueCursor: string; /** Maps the whole list holds. */ total?: number; /** Ids of all maps, on any page, with the most tracked starts (BEST!) and with the next lower count (HOT). */ bestIds?: string[]; hotIds?: string[] }
 
 export interface Account {
   status: 'loading' | 'out' | 'in';

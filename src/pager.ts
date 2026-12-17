@@ -12,6 +12,8 @@ export class Pager {
   private label: HTMLElement;
   /** Fetches more items (and sets them) when the last page is passed; null when there are no more. */
   more: (() => Promise<void>) | null = null;
+  /** How many items (headings aside) the whole list holds, read or not: the page count then needs no "+". */
+  total: number | null = null;
 
   /** `max` caps a page however much room there is: a ranking reads 1 to 10, then 11 on. */
   constructor(private list: HTMLElement, nav: HTMLElement, private max = Infinity) {
@@ -83,15 +85,20 @@ export class Pager {
   }
 
   private show(): void {
-    const from = this.starts[this.page]!, to = this.starts[this.page + 1] ?? this.items.length, pages = this.starts.length;
+    const from = this.starts[this.page]!, to = this.starts[this.page + 1] ?? this.items.length;
+    // Pages not read yet are reckoned at the fullest page's size (the last read may be part filled).
+    const counted = (a: number, b: number) => this.items.slice(a, b).filter((i) => !i.dataset.extra).length;
+    const full = this.starts.length > 1 ? this.starts.slice(0, -1) : this.starts;
+    const per = Math.max(...full.map((a, i) => counted(a, this.starts[i + 1] ?? this.items.length))), known = this.more && this.total !== null && per > 0;
+    const pages = known ? Math.max(this.starts.length + 1, Math.ceil(this.total! / per)) : this.starts.length;
     this.list.replaceChildren(...this.items.slice(from, to));
     // One item taller than the whole space scrolls inside itself; the buttons stay where they are.
     const only = to - from === 1 ? this.items[from]! : null;
     if (only && this.list.scrollHeight > this.list.clientHeight + 1) { only.style.maxHeight = `${this.list.clientHeight}px`; only.style.overflowY = 'auto'; }
-    // With more to fetch, the count isn't known yet: "1 / 2+".
-    this.label.textContent = `${this.page + 1} / ${pages}${this.more ? '+' : ''}`;
+    // With more to fetch and no total, the count isn't known yet: "1 / 2+".
+    this.label.textContent = `${this.page + 1} / ${pages}${this.more && !known ? '+' : ''}`;
     this.prev.disabled = this.page === 0;
-    this.next.disabled = this.page === pages - 1 && !this.more;
+    this.next.disabled = this.page === this.starts.length - 1 && !this.more;
     for (const el of [this.prev, this.label, this.next]) el.hidden = pages < 2 && !this.more;
   }
 }

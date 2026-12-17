@@ -19,6 +19,8 @@ import { addMaker, addSharedMaps, addWeekHearts, rankedMakers, rankedWeekHearts,
 
 export const MAPS_PER_PLAYER = 20;
 export const PAGE = 20;
+/** The popular list's count stops here. */
+const TOTAL_CAP = 2_000;
 /** New maps one player may share a day (in Korea). Updates of a map already shared don't count. */
 export const MAPS_PER_DAY = 3;
 /** The most maps in the latest view's 인기 맵: this week's most started. */
@@ -482,17 +484,22 @@ export const list = query({
     const me = await getAuthUserId(ctx);
     const opts = { ...args.paginationOpts, numItems: Math.max(1, Math.min(PAGE, Math.floor(args.paginationOpts.numItems) || PAGE)) };
     let r: { page: Doc<'maps'>[]; isDone: boolean; continueCursor: string };
+    let week: string | undefined;
     if (args.order === 'popular') {
       // Popular: this week's most started first (last week's until this one has any). One taken down is skipped.
-      const week = await popularWeek(ctx);
-      const w = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week)).order('desc').paginate(opts);
+      const wk = week = await popularWeek(ctx);
+      const w = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', wk)).order('desc').paginate(opts);
       const maps = await Promise.all(w.page.map((row) => ctx.db.get(row.mapId)));
       r = { ...w, page: maps.filter((m) => m !== null) };
     } else if (args.order === 'liked') r = await ctx.db.query('maps').withIndex('by_likes').order('desc').paginate(opts);
     else r = await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
     const page = await Promise.all(r.page.map((m) => listed(ctx, m, me)));
+    // How many the whole list holds, so the page count is known before every page is read: every shared map, or for
+    // popular the maps started that week (capped, and counting any taken down since).
+    const total = args.order !== 'popular' ? await sharedMaps(ctx)
+      : (await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week ?? '')).take(TOTAL_CAP)).length;
     // Judged over all maps, not this page: a page is only the latest changed.
-    return { page, isDone: r.isDone, continueCursor: r.continueCursor, ...(await mostStarted(ctx)) };
+    return { page, isDone: r.isDone, continueCursor: r.continueCursor, total, ...(await mostStarted(ctx)) };
   },
 });
 

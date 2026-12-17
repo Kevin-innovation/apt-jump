@@ -670,6 +670,7 @@ export class OnlineScreens {
     this.shelf();
     void this.quota();
     this.sharedPages.more = null;
+    this.sharedPages.total = null;
     if (!this.online) {
       this.sharedPages.set([note(this.connecting ? '온라인에 연결하는 중입니다.' : '온라인 공유는 준비하고 있습니다. 맵 파일을 내려받아 주고받을 수 있어요.')]);
       return;
@@ -710,6 +711,7 @@ export class OnlineScreens {
       s.hot = new Set(r.hotIds ?? []);
       s.cursor = r.continueCursor;
       s.done = r.isDone;
+      this.sharedPages.total = r.total ?? null;
     }
     const ids = [...s.best, ...s.hot], cards: SharedMapInfo[] = [];
     for (let i = 0; i < ids.length; i += CARD_BATCH) {
@@ -754,6 +756,7 @@ export class OnlineScreens {
       }
       this.sharedItems = items;
       this.sharedPages.more = r.isDone ? null : () => this.page(r.continueCursor, ticket);
+      this.sharedPages.total = r.total ?? null;
       const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : this.order === 'liked' ? '아직 좋아요를 받은 맵이 없어요.' : '아직 공유된 맵이 없습니다.';
       this.sharedPages.set(items.length ? items : [note(empty)], cursor !== null);
     } catch (e) {
@@ -783,6 +786,7 @@ export class OnlineScreens {
       });
       this.sharedItems = items;
       this.sharedPages.more = r.more ? () => this.found(ticket, limit + FIND_STEP) : null;
+      this.sharedPages.total = null;
       this.sharedPages.set(items.length ? [heading(`찾은 맵 ${items.length}${r.more ? '+' : ''}개`), ...items] : [note('찾는 맵이 없어요.')], limit > FIND_STEP);
     } catch (e) { if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]); }
   }
