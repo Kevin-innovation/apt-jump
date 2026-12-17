@@ -906,7 +906,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #shared-list > .feed-head { margin: 0 0 -3px; font-size: .85em; font-weight: normal; text-align: left; color: #ffd85a; }
 #maps #shared-list .card {
   --tier: #7a68b8; grid-template-columns: minmax(0, 1fr) 4.4em; grid-template-rows: 1fr 1fr; gap: 6px 8px;
-  align-content: stretch; align-self: start; min-height: 0; padding: 6px 8px; border-left: 4px solid var(--tier);
+  align-content: stretch; align-self: stretch; min-height: 0; padding: 6px 8px; border-left: 4px solid var(--tier);
 }
 /* One's own map has rename and take down too: two columns of buttons. */
 #maps #shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); }
@@ -919,8 +919,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .card.is-hot { box-shadow: 0 0 0 1px #ff7a5a, 0 0 10px #ff7a5a33; }
 #maps #shared-list .card > .slot { display: none; }
 #maps #shared-list .card > button { align-self: stretch; height: auto; min-height: 0; margin: 0; padding: 0 .2em; font-size: .72em; line-height: 1; }
-#maps #shared-list .card > div { grid-row: 1 / span 2; grid-column: 1; display: grid; grid-template-rows: 1.45em 1.4em 1.25em; row-gap: 3px; align-content: center; min-width: 0; }
-#maps #shared-list .card > div > * { min-height: 0; overflow: hidden; }
+#maps #shared-list .card > div { grid-row: 1 / span 2; grid-column: 1; display: grid; grid-template-rows: minmax(1.45em, auto) minmax(1.4em, auto) minmax(1.25em, auto); row-gap: 3px; align-content: center; min-width: 0; }
+#maps #shared-list .card > div > * { min-height: 1.25em; }
 /* Text inside a card a step smaller than the line it sits on (kept at low specificity, under the lines' own rules). */
 #shared-list .card > div span { font-size: .95em; line-height: 1.25; }
 #shared-list .card > div > span { font-size: 1em; }
@@ -952,8 +952,9 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .map-people .chip.crown.none .ticker { color: #8f84b8; }
 
 /* Line 3: the counts give way when the line is full; the rate and its tier tag always show whole. */
-#maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; color: #b9addd; }
-#maps #shared-list .card .map-stats > span:not(.rate) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#maps #shared-list .card .map-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 3px .8em; min-width: 0; font-size: .72em; line-height: 1.2; white-space: nowrap; color: #b9addd; }
+/* Every count shows whole: a full line wraps rather than cutting one short. */
+#maps #shared-list .card .map-stats > span:not(.rate) { flex: none; }
 #maps #shared-list .card .map-stats > .week { flex-shrink: 3; color: #ff9be6; }
 #maps #shared-list .card .map-stats > .stars { flex-shrink: 0; color: #ffd85a; }
 #maps #shared-list .card .map-stats > .secrets { flex-shrink: 0; color: #e8ecf8; letter-spacing: .05em; }
@@ -1090,14 +1091,15 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .profile-grade { margin: 6px 0 0; font-size: 12px; color: #ffd85a; text-align: center; }
 
 /* 3.22.0: the title leads with what most players come for: user maps, making one, then the endless run. */
-#title .title-hero { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; width: min(620px, 100%); }
+#title .title-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(620px, 100%); }
 #title .hero { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 78px; padding: 10px 6px; border-width: 3px; box-shadow: 4px 4px 0 #140c2e; }
 #title .hero b { font-size: clamp(17px, 4.4vw, 24px); line-height: 1.1; white-space: nowrap; }
 #title .hero small { font-size: clamp(10px, 2.6vw, 13px); line-height: 1.2; white-space: nowrap; opacity: .9; }
 #title .hero-maps { background: linear-gradient(#ff5fae, #c8327f); border-color: #ffd0f2; color: #fff; }
 #title .hero-make { background: linear-gradient(#2fb7a8, #1f7f86); border-color: #7dfff0; color: #fff; }
 #title .hero-run { background: linear-gradient(#5a4a90, #3a2c66); border-color: #b8a8ff; color: #fff6e0; }
-#title .hero:hover, #title .hero:focus-visible { transform: translate(-1px, -2px); box-shadow: 5px 6px 0 #140c2e; outline: 3px solid #ffd85a; outline-offset: 2px; }
+/* Pointed at or focused, a button changes colour inside its own edge: the three always stay the same size. */
+#title .hero:hover, #title .hero:focus-visible { filter: brightness(1.12); outline: 3px solid #ffd85a; outline-offset: -6px; }
 #title .hero:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #140c2e; }
 #title .hero > .new-tag { top: -2px; left: -2px; }
 /* Seven small buttons, four then three: the shorter row stretches, so no cell is ever left empty. */
@@ -1105,7 +1107,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #title nav > button { grid-column: span 4; }
 #title nav > button:nth-child(-n + 4) { grid-column: span 3; }
 #title nav button { height: 40px; min-height: 40px; font-size: clamp(12px, 2.8vw, 16px); }
-@media (prefers-reduced-motion: reduce) { #title .hero:hover, #title .hero:focus-visible, #title .hero:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #title .hero:active { transform: none; } }
 
 /* The palette in boxes, one per group, flowing side by side: a heading over a row of same-size tiles. */
 #editor #ed-tools { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; }
@@ -1125,3 +1127,11 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   #editor .ed-top > button:not([data-act='ed-back']) { flex: 1 1 0; min-width: 0; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #editor .ed-top > #ed-issues[style*='hidden'], #editor .ed-top > #ed-start-reset[hidden] { display: none; }
 }
+
+/* No "…" anywhere on a map card: names and records wrap onto a second line instead. */
+#maps #shared-list .card .ticker, #maps #shared-list .card .ticker > span { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+#maps #shared-list .card .ticker.is-moving { -webkit-mask-image: none; mask-image: none; }
+#maps #shared-list .card .ticker.is-moving > span { animation: none; transform: none; }
+#maps #shared-list .map-people .chip { height: auto; min-height: 100%; padding: 2px 6px; white-space: normal; line-height: 1.2; }
+#maps #shared-list .map-title { white-space: normal; }
+#map-list .card .shelf-stats { white-space: normal; text-overflow: clip; }

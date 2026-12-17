@@ -105,8 +105,9 @@ export class ProfileView {
       stat('유저맵 1등', `${num(p.firsts)}개`),
     );
     // The maker's grade, under the boxes: shown once they have points.
-    const grade = el('p', 'profile-grade', `제작 등급 ${gradeLine(p.points)} · ${num(p.points)}점`);
-    grade.hidden = !p.points;
+    // Stars from clearing user maps, and the maker's grade: under the boxes, once there is either.
+    const grade = el('p', 'profile-grade', [p.stars ? `모은 별 ★${num(p.stars)}` : '', p.points ? `제작 등급 ${gradeLine(p.points)} · ${num(p.points)}점` : ''].filter(Boolean).join(' · '));
+    grade.hidden = !p.points && !p.stars;
     grade.title = `${MAKER_GUIDE}점 · ${GRADE_STEPS}`;
     const maps = el('div', 'profile-maps');
     maps.append(el('h3', '', `공유한 맵 ${p.maps.length}개`));

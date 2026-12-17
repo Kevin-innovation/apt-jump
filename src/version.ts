@@ -6,6 +6,16 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.2', date: '2026-12-17', title: '잘리는 글자 없애기',
+    notes: [
+      '유저 맵 카드의 글자가 「…」로 잘리지 않고 다 보여요 (길면 두 줄로)',
+      '카드의 ★는 「보상 ★」로 표시돼요: 처음 완주하면 받는 별 개수(= 난이도). 마우스를 올리면 설명이 떠요',
+      '프로필에 지금까지 모은 별이 보여요',
+      '페이지가 넘어갈 때 「인기 맵」 같은 제목만 홀로 남지 않아요',
+      '첫 화면 큰 버튼 세 개가 같은 크기로 맞춰졌어요',
+    ],
+  },
+  {
     version: '3.22.1', date: '2026-12-17', title: '빈칸 없는 정렬',
     notes: [
       '첫 화면 아래 버튼이 4개 + 3개로 빈칸 없이 꽉 차요',
