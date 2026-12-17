@@ -21,7 +21,7 @@ export const of = query({
     nickname: v.string(), costume: v.string(), effect: v.string(), deco: v.string(),
     title: v.union(v.null(), v.string()), badge: v.union(v.null(), v.string()),
     week: v.union(v.null(), v.object({ rank: v.union(v.null(), v.number()), score: v.number() })),
-    hearts: v.number(), firsts: v.number(), achievements: v.number(), mine: v.boolean(),
+    hearts: v.number(), firsts: v.number(), points: v.number(), achievements: v.number(), mine: v.boolean(),
     runs: v.number(), titles: v.number(), best: v.object({ score: v.number(), rank: v.union(v.null(), v.number()) }),
     maps: v.array(v.object({ id: v.id('maps'), title: v.string(), likes: v.number(), plays: v.number(), clears: v.number(), segments: v.number() })),
   })),
@@ -50,7 +50,7 @@ export const of = query({
       nickname: user.nickname, costume: user.costume ?? DEFAULT_COSTUME, effect: user.effect ?? DEFAULT_EFFECT, deco: user.deco ?? DEFAULT_DECO,
       title: titleById(user.equippedTitle)?.name ?? null, badge: achievementById(user.badge)?.id ?? null,
       week: standing ? { rank: standing.rank, score: standing.score } : null,
-      hearts: maker.hearts, firsts: maker.firsts, achievements: unlocks.length, mine: me === user._id,
+      hearts: maker.hearts, firsts: maker.firsts, points: maker.points, achievements: unlocks.length, mine: me === user._id,
       // Runs started over the account's life, titles earned.
       best, runs: user.plays ?? 0, titles: TITLES.filter((t) => t.requires.every((r) => have.has(r))).length,
       // The card's counts: public runs started, and those cleared.

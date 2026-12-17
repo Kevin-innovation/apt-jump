@@ -10,6 +10,8 @@ import { weekKey } from '../src/week';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { mapStars, notePlay, playRow, refreshHolder } from './maps';
 import { payPicks } from './picks';
+import { addMaker } from './stats';
+import { MAKER_POINTS } from '../src/maker';
 import { requirePlayer, touch } from './users';
 
 // Best completion times of published maps. They belong to one version of a map's content (its bodyId), for all time.
@@ -154,6 +156,8 @@ export const settle = internalMutation({
     const map = await ctx.db.get(run.mapId);
     // The card's rate only takes a clear whose start it counted.
     if (map) await ctx.db.patch(map._id, { plays: (map.plays ?? 0) + 1, ...(run.rated ? { rateCompletions: (map.rateCompletions ?? 0) + 1 } : {}) });
+    // Someone else's clear is a maker's point.
+    if (map && map.ownerId !== run.userId) await addMaker(ctx, map.ownerId, { points: MAKER_POINTS.clear });
     const paid = map ? await clearRewards(ctx, map, run.userId, secrets ?? 0) : { stars: 0, found: 0, paid: 0, picks: [] as string[] };
     const row = { timeMs: timeOf(steps), achievedAt: Date.now() };
     // An old verification row neither blocks the maker's real time nor is overwritten by it.

@@ -92,6 +92,11 @@ describe('map picks', () => {
     expect(await clear()).toMatchObject({ picks: ['day', 'week'], paid: 1800 });
     expect(await clear()).toMatchObject({ picks: [], paid: 0 });
     expect((await b.as.query(api.picks.current, {})).day).toMatchObject({ cleared: true });
+    // The maker: picked twice (+100 each) and two clears by someone else (+2 each), so 숙련 제작자, paid 500 + 1000.
+    const { a } = { a: (await t.run((ctx) => ctx.db.query('maps').collect()))[0]!.ownerId };
+    const row = await t.run((ctx) => ctx.db.query('makerStats').withIndex('by_user', (q) => q.eq('userId', a)).unique());
+    expect(row).toMatchObject({ points: 204, grade: 2 });
+    expect((await t.run((ctx) => ctx.db.get(a)))?.coins).toBe(1500);
   });
 });
 

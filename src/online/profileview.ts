@@ -1,6 +1,7 @@
 import { achievementById, achievementRank } from '../achievements';
 import { statIcon } from '../badges';
 import { shownTitle } from '../maps';
+import { gradeLine } from '../maker';
 import { costumeById } from '../shop';
 import { makeSprites } from '../sprites';
 import { titleClasses, zoomable } from '../title-style';
@@ -103,6 +104,9 @@ export class ProfileView {
       stat('받은 하트', `♥ ${num(p.hearts)}`),
       stat('유저맵 1등', `${num(p.firsts)}개`),
     );
+    // The maker's grade, under the boxes: shown once they have points.
+    const grade = el('p', 'profile-grade', `제작 등급 ${gradeLine(p.points)} · ${num(p.points)}점`);
+    grade.hidden = !p.points;
     const maps = el('div', 'profile-maps');
     maps.append(el('h3', '', `공유한 맵 ${p.maps.length}개`));
     if (!p.maps.length) maps.append(el('p', 'notice-empty', '공유한 맵이 없어요.'));
@@ -128,7 +132,7 @@ export class ProfileView {
       if (pages > 1) maps.append(nav);
       show();
     }
-    $('profile-body').replaceChildren(stats, maps);
+    $('profile-body').replaceChildren(stats, grade, maps);
   }
 
   private mapRow(m: Profile['maps'][number], nickname: string): HTMLElement {

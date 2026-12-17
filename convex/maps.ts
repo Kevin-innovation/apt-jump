@@ -5,6 +5,7 @@ import { achievementById, titleById } from '../src/achievements';
 import { dayKey } from '../src/daily';
 import { mapTier, type MapTier } from '../src/maptier';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
+import { gradeOf, MAKER_POINTS } from '../src/maker';
 import { cleanTitle, LIMITS, parseMap, secretCount, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
 import { weekKey, weekStart } from '../src/week';
@@ -429,7 +430,7 @@ export const rebuildStats = internalMutation({
     for (const r of await ctx.db.query('makerStats').collect()) await ctx.db.delete(r._id);
     const week = weekKey(Date.now()), from = weekStart(week);
     for (const r of await ctx.db.query('heartWeeks').withIndex('by_week_user', (q) => q.eq('week', week)).collect()) await ctx.db.delete(r._id);
-    const firsts = new Map<Id<'users'>, number>(), hearts = new Map<Id<'users'>, number>(), weekly = new Map<Id<'users'>, number>();
+    const firsts = new Map<Id<'users'>, number>(), hearts = new Map<Id<'users'>, number>(), weekly = new Map<Id<'users'>, number>(), points = new Map<Id<'users'>, number>();
     const owners = new Map<Id<'maps'>, Id<'users'>>();
     let maps = 0;
     for (const m of await ctx.db.query('maps').collect()) {
@@ -438,19 +439,51 @@ export const rebuildStats = internalMutation({
       const holder = await holderOf(ctx, m);
       if (holder) firsts.set(holder, (firsts.get(holder) ?? 0) + 1);
       if (m.likes) hearts.set(m.ownerId, (hearts.get(m.ownerId) ?? 0) + m.likes);
+      // Clears (the maker's own among them: close enough for a rebuild), hearts and featuring; picks aren't kept.
+      const p = (m.rateCompletions ?? 0) * MAKER_POINTS.clear + (m.likes ?? 0) * MAKER_POINTS.heart + MAKER_POINTS.feature[(m.featured ?? 0) as 0 | 1 | 2];
+      if (p) points.set(m.ownerId, (points.get(m.ownerId) ?? 0) + p);
     }
     let weekHeartsN = 0;
     for (const l of await ctx.db.query('mapLikes').withIndex('by_creation_time', (q) => q.gte('_creationTime', from)).collect()) {
       const owner = owners.get(l.mapId);
       if (owner) { weekly.set(owner, (weekly.get(owner) ?? 0) + 1); weekHeartsN++; }
     }
-    const users = new Set([...firsts.keys(), ...hearts.keys()]);
-    for (const userId of users) await ctx.db.insert('makerStats', { userId, firsts: firsts.get(userId) ?? 0, hearts: hearts.get(userId) ?? 0 });
+    const users = new Set([...firsts.keys(), ...hearts.keys(), ...points.keys()]);
+    // A rebuild pays no grades: the grade kept is the one these points reach.
+    for (const userId of users) {
+      const p = points.get(userId) ?? 0;
+      await ctx.db.insert('makerStats', { userId, firsts: firsts.get(userId) ?? 0, hearts: hearts.get(userId) ?? 0, points: p, grade: gradeOf(p) });
+    }
     for (const [userId, n] of weekly) await ctx.db.insert('heartWeeks', { week, userId, hearts: n });
     await setSharedMaps(ctx, maps);
     return { makers: users.size, maps, weekHearts: weekHeartsN };
   },
 });
+/**
+ * Run once by the operator with 3.20.0: each maker's points from the maps there are, added to a row that has none yet,
+ * so each grade reached pays as it would have. Running it again adds nothing.
+ */
+export const backfillPoints = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const points = new Map<Id<'users'>, number>();
+    for (const m of await ctx.db.query('maps').collect()) {
+      const p = (m.rateCompletions ?? 0) * MAKER_POINTS.clear + MAKER_POINTS.feature[(m.featured ?? 0) as 0 | 1 | 2];
+      points.set(m.ownerId, (points.get(m.ownerId) ?? 0) + p);
+    }
+    let n = 0;
+    for (const [userId, p] of points) {
+      const row = await ctx.db.query('makerStats').withIndex('by_user', (q) => q.eq('userId', userId)).unique();
+      if (row?.points !== undefined) continue;
+      // Hearts already on the row count too; addMaker adds them only as they change, so here they go in as points.
+      await addMaker(ctx, userId, { points: p + (row?.hearts ?? 0) * MAKER_POINTS.heart });
+      n++;
+    }
+    return n;
+  },
+});
+
 /** Keeps the first place of every map that has none kept yet. Run once by the operator; again does nothing. */
 export const backfillHolders = internalMutation({
   args: {},
@@ -548,7 +581,7 @@ export const list = query({
  * as the cards name), most first; equal counts share a rank. Open to guests.
  */
 export const leaders = query({
-  args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'), v.literal('heartsWeek'))) },
+  args: { by: v.optional(v.union(v.literal('firsts'), v.literal('hearts'), v.literal('heartsWeek'), v.literal('points'))) },
   returns: v.object({
     maps: v.number(),
     top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), deco: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
@@ -557,7 +590,7 @@ export const leaders = query({
   handler: async (ctx, { by }) => {
     const me = await getAuthUserId(ctx);
     // `firsts` is the count the board goes by: first places, or hearts on the player's maps.
-    const { maps, ranked } = by === 'hearts' ? await mapHearts(ctx) : by === 'heartsWeek' ? await weekHearts(ctx, weekKey(Date.now())) : await mapFirsts(ctx);
+    const { maps, ranked } = by === 'points' ? { maps: await sharedMaps(ctx), ranked: await rankedMakers(ctx, 'points') } : by === 'hearts' ? await mapHearts(ctx) : by === 'heartsWeek' ? await weekHearts(ctx, weekKey(Date.now())) : await mapFirsts(ctx);
     const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
       const u = await ctx.db.get(r.userId);
       return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), ...(u?.deco ? { deco: u.deco } : {}), firsts: r.firsts, mine: r.userId === me };

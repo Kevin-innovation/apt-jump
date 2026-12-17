@@ -5,6 +5,8 @@ import { mapTier } from '../src/maptier';
 import { weekKey } from '../src/week';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { addMaker } from './stats';
+import { MAKER_POINTS } from '../src/maker';
 
 /** Shop coins for clearing the map of the day, and the week's challenge, once each. */
 export const PICK_COINS = { day: 300, week: 1500 } as const;
@@ -39,8 +41,12 @@ async function choose(ctx: MutationCtx, kind: PickKind, key: string): Promise<Id
 
 export async function setPick(ctx: MutationCtx, key: string, mapId: Id<'maps'>): Promise<void> {
   const row = await ctx.db.query('mapPicks').withIndex('by_key', (q) => q.eq('key', key)).first();
+  if (row?.mapId === mapId) return;
   if (row) await ctx.db.patch(row._id, { mapId });
   else await ctx.db.insert('mapPicks', { key, mapId });
+  // Being picked is a maker's point.
+  const m = await ctx.db.get(mapId);
+  if (m) await addMaker(ctx, m.ownerId, { points: MAKER_POINTS.pick });
 }
 
 /** Run each day at 00:00 in Korea (and once after deploying): today's map, and this week's challenge when it has none. */

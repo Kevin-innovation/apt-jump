@@ -73,8 +73,9 @@ export default defineSchema({
   // What happened for a player while they were away: hearts on their maps, goals and titles given by the server,
   // a week's rewards, a map taken down. `key` gathers repeats (hearts on one map) into one unread line.
   // What the makers' boards go by, kept as it changes (convex/stats.ts).
-  makerStats: defineTable({ userId: v.id('users'), firsts: v.number(), hearts: v.number() })
-    .index('by_user', ['userId']).index('by_firsts', ['firsts']).index('by_hearts', ['hearts']),
+  // 3.20.0: `points` (src/maker.ts) and the highest grade paid; both absent on rows from before.
+  makerStats: defineTable({ userId: v.id('users'), firsts: v.number(), hearts: v.number(), points: v.optional(v.number()), grade: v.optional(v.number()) })
+    .index('by_user', ['userId']).index('by_firsts', ['firsts']).index('by_hearts', ['hearts']).index('by_points', ['points']),
   heartWeeks: defineTable({ week: v.string(), userId: v.id('users'), hearts: v.number() })
     .index('by_week_user', ['week', 'userId']).index('by_week_hearts', ['week', 'hearts']),
   notifications: defineTable({

@@ -1,3 +1,4 @@
+import { GRADES, gradeLine, gradeOf, MAKER_POINTS } from '../maker';
 import { cleanUsername, PASSWORD_MAX, PASSWORD_MIN } from '../username';
 import { cleanNickname } from '../nickname';
 import { titleClasses, zoomable } from '../title-style';
@@ -38,7 +39,7 @@ function heading(text: string): HTMLElement {
 }
 /** The shared list's orders: each press of the button moves to the next. */
 /** The ranking's boards: the week's runs, first places on shared maps, hearts on them. */
-type Board = 'week' | 'maps' | 'hearts';
+type Board = 'week' | 'maps' | 'hearts' | 'makers';
 /** Maps one more page of search results asks for. */
 const FIND_STEP = 40;
 const ORDER_NAMES: Record<MapOrder, string> = { new: '최신순', old: '오래된순', popular: '주간 인기순', liked: '좋아요순' };
@@ -271,6 +272,7 @@ export class OnlineScreens {
     $('rank-week').addEventListener('click', () => this.showBoard('week'));
     $('rank-maps').addEventListener('click', () => this.showBoard('maps'));
     $('rank-hearts').addEventListener('click', () => this.showBoard('hearts'));
+    $('rank-makers').addEventListener('click', () => this.showBoard('makers'));
     for (const b of $('rank-span').querySelectorAll<HTMLButtonElement>('[data-span]')) b.addEventListener('click', () => {
       this.heartWeek = b.dataset.span === 'week';
       this.rankPages.set([note('불러오는 중입니다.')]);
@@ -460,6 +462,7 @@ export class OnlineScreens {
     $('rank-week').setAttribute('aria-selected', String(kind === 'week'));
     $('rank-maps').setAttribute('aria-selected', String(kind === 'maps'));
     $('rank-hearts').setAttribute('aria-selected', String(kind === 'hearts'));
+    $('rank-makers').setAttribute('aria-selected', String(kind === 'makers'));
     $('rank-span').hidden = kind !== 'hearts';
     $('rank-mine').textContent = '';
     if (!$('ranking').hidden) void this.refreshBoard();
@@ -501,6 +504,7 @@ export class OnlineScreens {
 
   /** Players by how many shared maps they hold first place on, or makers by the hearts on their maps. */
   private async refreshLeaders(): Promise<void> {
+    if (this.boardKind === 'makers') { await this.refreshMakers(); return; }
     const mine = $('rank-mine'), info = $('rank-reset'), kind = this.boardKind, hearts = kind === 'hearts';
     const week = hearts && this.heartWeek;
     for (const b of $('rank-span').querySelectorAll<HTMLButtonElement>('[data-span]')) b.setAttribute('aria-pressed', String((b.dataset.span === 'week') === this.heartWeek));
@@ -520,6 +524,26 @@ export class OnlineScreens {
       mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${hearts ? `하트 ${num(b.mine.firsts)}개` : `${num(b.mine.firsts)}개 맵 1등`}`
         : hearts ? (this.signedIn ? '아직 내 맵이 받은 하트가 없어요.' : '로그인하고 맵을 공유하면 하트를 받을 수 있어요.')
         : this.signedIn ? '아직 1등인 맵이 없어요. 도전해 보세요!' : '로그인하고 맵을 완주하면 순위에 올라요.';
+    } catch (e) {
+      if (ticket !== this.ticket) return;
+      this.rankPages.set([note(errorText(e))]);
+      mine.textContent = '';
+    }
+  }
+
+  /** Makers by their points: other players' clears, hearts, featuring and picks of their maps. */
+  private async refreshMakers(): Promise<void> {
+    const mine = $('rank-mine');
+    $('rank-reset').textContent = `다른 사람의 완주 +${MAKER_POINTS.clear} · 하트 +${MAKER_POINTS.heart} · 오늘의 도전 +${MAKER_POINTS.pick} · 추천 +${MAKER_POINTS.feature[1]} · 명예 +${MAKER_POINTS.feature[2]}. 등급이 오르면 코인을 드려요.`;
+    if (!this.online) { this.rankPages.set([]); mine.textContent = ''; return; }
+    const ticket = ++this.ticket;
+    try {
+      const b = await this.online.mapLeaders('points');
+      if (ticket !== this.ticket || this.boardKind !== 'makers') return;
+      const rows = b.top.map((r) => boardRow(r, `${num(r.firsts)}점`, GRADES[gradeOf(r.firsts)]!.name, false));
+      this.rankPages.set(rows.length ? rows : [note('아직 제작 점수가 있는 제작자가 없어요.')], true);
+      mine.textContent = b.mine ? `내 순위 ${b.mine.rank}위 · ${num(b.mine.firsts)}점 · ${gradeLine(b.mine.firsts)}`
+        : this.signedIn ? '맵을 공유하고 다른 사람이 완주하면 점수가 쌓여요.' : '로그인하고 맵을 공유하면 제작 순위에 올라요.';
     } catch (e) {
       if (ticket !== this.ticket) return;
       this.rankPages.set([note(errorText(e))]);

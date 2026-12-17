@@ -12,6 +12,8 @@ import { notify } from './notifications';
 import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
 import { PICK_NAMES, pickKey, setPick } from './picks';
+import { addMaker } from './stats';
+import { MAKER_POINTS } from '../src/maker';
 
 /** The one admin: the account that owns this sign-in id in Convex Auth's username component. */
 export const ADMIN_USERNAME = 'kvkvkv';
@@ -380,6 +382,7 @@ export const feature = mutation({
     const owner = await ctx.db.get(m.ownerId);
     if (!owner) return null;
     await log(ctx, adminId, owner, 'feature', 0, { amount: level, note: m.title });
+    await addMaker(ctx, owner._id, { points: MAKER_POINTS.feature[level] - MAKER_POINTS.feature[was as 0 | 1 | 2] });
     if (level > was) {
       // Up from what it had: what the new level pays beyond the old one.
       const pay = FEATURE_COINS[level] - FEATURE_COINS[was];
