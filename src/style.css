@@ -1100,14 +1100,28 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #title .hero:hover, #title .hero:focus-visible { transform: translate(-1px, -2px); box-shadow: 5px 6px 0 #140c2e; outline: 3px solid #ffd85a; outline-offset: 2px; }
 #title .hero:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #140c2e; }
 #title .hero > .new-tag { top: -2px; left: -2px; }
-#title nav { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(620px, 100%); }
+/* Seven small buttons, four then three: the shorter row stretches, so no cell is ever left empty. */
+#title nav { grid-template-columns: repeat(12, minmax(0, 1fr)); width: min(620px, 100%); }
+#title nav > button { grid-column: span 4; }
+#title nav > button:nth-child(-n + 4) { grid-column: span 3; }
 #title nav button { height: 40px; min-height: 40px; font-size: clamp(12px, 2.8vw, 16px); }
 @media (prefers-reduced-motion: reduce) { #title .hero:hover, #title .hero:focus-visible, #title .hero:active { transform: none; } }
 
 /* The palette in boxes, one per group, flowing side by side: a heading over a row of same-size tiles. */
 #editor #ed-tools { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px; }
-#ed-tools .tool-set { display: grid; gap: 3px; padding: 3px 4px 4px; background: #1d1640; border: 1px solid #3d3170; }
+#ed-tools .tool-set { display: grid; grid-template-rows: auto 1fr; gap: 3px; padding: 3px 4px 4px; background: #1d1640; border: 1px solid #3d3170; flex-basis: min(100%, calc(var(--n) * 5.9em + (var(--n) - 1) * 4px + 10px)); min-width: 0; }
 #ed-tools .tool-set h4 { margin: 0; padding: 0 2px; font-size: 11px; line-height: 1.3; color: #ffd85a; letter-spacing: .04em; }
 #ed-tools .tool-row { display: flex; flex-wrap: wrap; gap: 4px; }
-#ed-tools .tool-row button { width: 5.9em; min-height: 48px; }
-@media (max-width: 760px), (max-height: 560px) { #ed-tools .tool-row button { width: 4.4em; min-height: 42px; } }
+#ed-tools .tool-row button { flex: 1 1 5.9em; width: auto; min-height: 48px; }
+@media (max-width: 760px), (max-height: 560px) {
+  #ed-tools .tool-set { flex-basis: min(100%, calc(var(--n) * 4.4em + (var(--n) - 1) * 4px + 10px)); }
+  #ed-tools .tool-row button { flex-basis: 4.4em; min-height: 42px; }
+}
+/* A narrow editor's top bar: the way back and the name on one line, the commands sharing the next, however many show. */
+@media (max-width: 560px) {
+  #editor .ed-top { display: flex; flex-wrap: wrap; gap: 4px; }
+  #editor .ed-top > [data-act='ed-back'] { flex: 0 0 calc(35% - 2px); }
+  #editor .ed-top > #ed-title { flex: 0 0 calc(65% - 2px); min-width: 0; }
+  #editor .ed-top > button:not([data-act='ed-back']) { flex: 1 1 0; min-width: 0; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #editor .ed-top > #ed-issues[style*='hidden'], #editor .ed-top > #ed-start-reset[hidden] { display: none; }
+}

@@ -210,6 +210,9 @@ export class Editor {
     for (const group of GROUPS) {
       const set = document.createElement('div'), h = document.createElement('h4'), row = document.createElement('div');
       set.className = 'tool-set';
+      // A box widens with its tiles, so every line of boxes fills the width with no space left over.
+      set.style.flexGrow = String(group.tools.length);
+      set.style.setProperty('--n', String(group.tools.length));
       set.setAttribute('role', 'group');
       set.setAttribute('aria-label', group.name);
       h.textContent = group.name;

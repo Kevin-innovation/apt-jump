@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.1', date: '2026-12-17', title: '빈칸 없는 정렬',
+    notes: [
+      '첫 화면 아래 버튼이 4개 + 3개로 빈칸 없이 꽉 차요',
+      '맵 편집기 도구 묶음이 줄마다 가로를 꽉 채우고, 버튼이 묶음 크기에 맞춰 넓어져요',
+      '휴대폰 맵 편집기 위쪽 버튼을 두 줄로 고르게 정리했어요',
+    ],
+  },
+  {
     version: '3.22.0', date: '2026-12-17', title: '맵 편집기 2.0 · 새 첫 화면',
     notes: [
       '첫 화면이 바뀌었어요: 「유저 맵」 · 「맵 만들기」 · 「달리기」가 큰 버튼으로, 나머지는 아래 작은 버튼으로',
