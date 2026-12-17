@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.17.4', date: '2026-12-17', title: '관리자 바로가기',
+    notes: [
+      '관리자 계정으로 로그인하면 첫 화면 오른쪽 위에 「관리자」 버튼이 나와 관리 페이지로 바로 들어가요',
+    ],
+  },
+  {
     version: '3.17.3', date: '2026-12-17', title: '프로필 숫자 읽기 쉽게',
     notes: [
       '프로필 칸마다 「이번 주 순위」 같은 이름을 위에 강조해 먼저 보여 주고, 숫자를 그 아래에 크게 보여요',

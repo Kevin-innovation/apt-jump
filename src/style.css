@@ -959,6 +959,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 /* A heart for a map not played yet: pressable (it says to play first), drawn plainer. */
 #maps #shared-list .card .card-like.unplayed, #mt-like.unplayed { color: #b9a3c4; border-color: #6a4a78; border-style: dashed; }
 /* The bell on the title: how many lines wait, in a red count at its corner. */
+#title .title-admin { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 2; width: auto; min-height: 0; padding: 6px 12px; font-size: 13px; background: #241845; color: #ffd85a; border: 2px solid #ffd85a; }
+#title .title-admin[hidden] { display: none; }
 .notice-chip { position: relative; display: inline-flex; align-items: center; gap: .45em; padding: .4em 1em; font-size: .85em; color: #ffd85a; background: #2c2052e6; border: 2px solid #c9962a; box-shadow: 0 0 0 2px #140c2e; }
 .notice-chip svg { width: 1em; height: 1em; }
 .notice-chip.alert { border-color: #ffd85a; }
