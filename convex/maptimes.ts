@@ -6,7 +6,8 @@ import { parseMap, serializeMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
 import { components, internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { action, internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import { weekKey } from '../src/week';
+import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePlayer, touch } from './users';
 
 // Best completion times of published maps. They belong to one version of a map's content (its bodyId), for all time.
@@ -36,6 +37,14 @@ async function ownRow(ctx: QueryCtx, bodyId: Id<'mapBodies'>, userId: Id<'users'
   return null;
 }
 
+/** Adds a start to the map's count for this week. */
+export async function countWeek(ctx: MutationCtx, mapId: Id<'maps'>): Promise<void> {
+  const week = weekKey(Date.now());
+  const row = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', week).eq('mapId', mapId)).unique();
+  if (row) await ctx.db.patch(row._id, { starts: row.starts + 1 });
+  else await ctx.db.insert('mapWeeks', { week, mapId, starts: 1 });
+}
+
 // Starts without an account can't be tied to anyone: a map takes only so many of them a minute.
 const limiter = new RateLimiter(components.rateLimiter, {
   guestMapStart: { kind: 'token bucket', rate: 30, period: MINUTE, capacity: 60 },
@@ -51,6 +60,7 @@ export const countStart = mutation({
     const map = await ctx.db.get(mapId);
     if (!map || !(await limiter.limit(ctx, 'guestMapStart', { key: mapId })).ok) return null;
     await ctx.db.patch(mapId, { rateAttempts: (map.rateAttempts ?? 0) + 1 });
+    await countWeek(ctx, mapId);
     return null;
   },
 });
@@ -76,6 +86,7 @@ export const start = mutation({
     const runId = await ctx.db.insert('mapRuns', { userId, mapId, bodyId: map.bodyId, version, startedAt: now, status: 'open', rated: true });
     // Every run issued counts as a start, whether or not it is ever finished.
     await ctx.db.patch(mapId, { rateAttempts: (map.rateAttempts ?? 0) + 1 });
+    await countWeek(ctx, mapId);
     await touch(ctx, userId, true);
     return { runId, json: serializeMap({ ...parsed, title: map.title }) };
   },

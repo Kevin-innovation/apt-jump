@@ -10,6 +10,8 @@ export class Pager {
   private prev: HTMLButtonElement;
   private next: HTMLButtonElement;
   private label: HTMLElement;
+  /** Fetches more items (and sets them) when the last page is passed; null when there are no more. */
+  more: (() => Promise<void>) | null = null;
 
   /** `max` caps a page however much room there is: a ranking reads 1 to 10, then 11 on. */
   constructor(private list: HTMLElement, nav: HTMLElement, private max = Infinity) {
@@ -18,7 +20,7 @@ export class Pager {
       b.type = 'button';
       b.className = 'small';
       b.textContent = text;
-      b.addEventListener('click', () => this.go(step));
+      b.addEventListener('click', () => void this.go(step));
       return b;
     };
     this.prev = button('◀ 이전', -1);
@@ -30,7 +32,7 @@ export class Pager {
     nav.append(this.prev, this.label, this.next);
     list.closest('.screen')?.addEventListener('keydown', (e) => {
       const key = (e as KeyboardEvent).key;
-      if (key === 'ArrowLeft' || key === 'ArrowRight') { e.preventDefault(); this.go(key === 'ArrowLeft' ? -1 : 1); }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') { e.preventDefault(); void this.go(key === 'ArrowLeft' ? -1 : 1); }
     });
     // Shown, hidden or resized: the pages are worked out again for the space there is.
     new ResizeObserver(() => this.fit()).observe(list);
@@ -63,7 +65,17 @@ export class Pager {
     this.show();
   }
 
-  private go(step: number): void {
+  private async go(step: number): Promise<void> {
+    // Past the last page with more to fetch: fetch it, then turn to it.
+    if (step > 0 && this.page === this.starts.length - 1 && this.more) {
+      const at = this.page, more = this.more;
+      this.next.disabled = true;
+      try { await more(); } finally {
+        if (this.page === at && at + 1 < this.starts.length) this.page++;
+        this.show();
+      }
+      return;
+    }
     const page = Math.max(0, Math.min(this.starts.length - 1, this.page + step));
     if (page === this.page) return;
     this.page = page;
@@ -76,9 +88,10 @@ export class Pager {
     // One item taller than the whole space scrolls inside itself; the buttons stay where they are.
     const only = to - from === 1 ? this.items[from]! : null;
     if (only && this.list.scrollHeight > this.list.clientHeight + 1) { only.style.maxHeight = `${this.list.clientHeight}px`; only.style.overflowY = 'auto'; }
-    this.label.textContent = `${this.page + 1} / ${pages}`;
+    // With more to fetch, the count isn't known yet: "1 / 2+".
+    this.label.textContent = `${this.page + 1} / ${pages}${this.more ? '+' : ''}`;
     this.prev.disabled = this.page === 0;
-    this.next.disabled = this.page === pages - 1;
-    for (const el of [this.prev, this.label, this.next]) el.hidden = pages < 2;
+    this.next.disabled = this.page === pages - 1 && !this.more;
+    for (const el of [this.prev, this.label, this.next]) el.hidden = pages < 2 && !this.more;
   }
 }
