@@ -2,7 +2,8 @@ import type { AchievementCatalog } from './achievementview';
 
 /** What the game uses of the online side. The vanilla game never imports Convex or React itself. */
 /** A finished week's reward: its place (1–3) if any, and whether it was for running often. */
-export interface WeekReward { week: string; rank: number | null; steady: boolean; coins: number; /** Their map's place among the week's most started. */ maker?: number | null; /** Honour achievements the week gave. */ honors?: string[] }
+export interface Notice { id: string; kind: string; text: string; at: number; read: boolean }
+export interface WeekReward { week: string; rank: number | null; steady: boolean; coins: number; /** Their map's place among the week's most started. */ maker?: number | null; /** Their maps' place among the week's most hearted makers. */ hearts?: number | null; /** Honour achievements the week gave. */ honors?: string[] }
 export interface DailyState {
   day: string; checkedIn: boolean; streak: number; reward: number;
   missions: { id: string; text: string; goal: number; progress: number; reward: number; done: boolean }[];
@@ -81,6 +82,11 @@ export interface Online {
   /** Week rewards not yet shown, and telling the server they have been. */
   rewards(): Promise<WeekReward[]>;
   seeRewards(): Promise<void>;
+  /** The bell: the player's lines, newest first, and how many are unread. */
+  notifications(): Promise<{ items: Notice[]; unread: number }>;
+  readNotifications(): Promise<void>;
+  /** Where the player stands this week toward each honour not yet earned. */
+  standings(): Promise<{ id: string; text: string }[]>;
   checkIn(): Promise<{ streak: number; reward: number }>;
   /** The player's coins and costumes; null for a guest. */
   shop(): Promise<ShopState | null>;
@@ -96,7 +102,7 @@ export interface Online {
   /** Cards of the maps named, at most 20 a call; ones taken down are left out. */
   mapCards(ids: string[]): Promise<SharedMapInfo[]>;
   /** By first places (`firsts`), or by hearts on each maker's maps (`firsts` then counts the hearts). */
-  mapLeaders(by?: 'firsts' | 'hearts'): Promise<MapLeaders>;
+  mapLeaders(by?: 'firsts' | 'hearts' | 'heartsWeek'): Promise<MapLeaders>;
   /** When the latest newly shared map went up, or null with none. */
   newestMap(): Promise<number | null>;
   getMap(id: string): Promise<string | null>;

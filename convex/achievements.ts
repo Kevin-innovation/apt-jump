@@ -1,13 +1,17 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import {
-  ACHIEVEMENTS, PARTICIPANTS_KEY, TITLES, achievementReward, achievementValue, countKey,
+  ACHIEVEMENTS, PARTICIPANTS_KEY, SOCIAL_STATS, TITLES, achievementById, achievementReward, achievementValue, countKey,
   type AchievementTotals, type VerifiedRunStats,
 } from '../src/achievements';
 import { credit } from './shop';
+import { notify } from './notifications';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePlayer } from './users';
+import { weekStanding } from './ranking';
+import { mapFirsts, weekHearts } from './maps';
+import { weekKey } from '../src/week';
 
 /** Only the replay verifier supplies these numbers; clamp junk rather than trusting it. */
 const clean = (n: number): number => Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -80,6 +84,12 @@ async function give(ctx: MutationCtx, userId: Id<'users'>, achievementId: string
   await ctx.db.insert('achievementUnlocks', { userId, achievementId, paid: true });
   await credit(ctx, userId, achievementReward(achievementId));
   await bump(ctx, countKey(achievementId), 1);
+  // A run's own goals show on its result; the ones the server gives while the player is away go to the bell.
+  const a = achievementById(achievementId);
+  if (!a || !SOCIAL_STATS.includes(a.stat)) return;
+  await notify(ctx, userId, 'achievement', () => `도전과제 「${a.name}」 달성 · +${achievementReward(a.id).toLocaleString('ko-KR')}코인`);
+  const have = new Set(await unlocksOf(ctx, userId));
+  for (const t of TITLES) if (t.requires.includes(achievementId) && t.requires.every((r) => have.has(r))) await notify(ctx, userId, 'title', () => `칭호 「${t.name}」을(를) 얻었어요`);
 }
 
 /** Hearts on the player's shared maps, and shared maps they have a heart on now. */
@@ -202,5 +212,50 @@ export const equipBadge = mutation({
     if (!(await unlocksOf(ctx, userId)).includes(achievementId)) throw new ConvexError('아직 얻지 못한 도전과제입니다.');
     await ctx.db.patch(userId, { badge: achievementId });
     return null;
+  },
+});
+
+/**
+ * Where the signed-in player stands this week toward each honour not yet earned: the week's board, first places on
+ * user maps, their best map among the most started, their maps' hearts. Empty for a guest.
+ */
+export const standings = query({
+  args: {},
+  returns: v.array(v.object({ id: v.string(), text: v.string() })),
+  handler: async (ctx) => {
+    const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
+    if (!me) return [];
+    const have = new Set(await unlocksOf(ctx, me));
+    const want = (id: string) => !have.has(id);
+    if (!['honor-champion', 'honor-podium', 'honor-conqueror', 'honor-hunter', 'honor-maker', 'honor-hearts'].some(want)) return [];
+    const week = weekKey(Date.now());
+    const place = (rank: number | null | undefined, none: string) => (rank ? `이번 주 ${rank}위` : none);
+    const out: { id: string; text: string }[] = [];
+    const board = await weekStanding(ctx, week, me);
+    const runText = board ? (board.rank ? `이번 주 ${board.rank}위` : '이번 주 1000위 밖') : '이번 주 기록 없음';
+    if (want('honor-champion')) out.push({ id: 'honor-champion', text: runText });
+    if (want('honor-podium')) out.push({ id: 'honor-podium', text: runText });
+    const firsts = (await mapFirsts(ctx)).ranked.find((r) => r.userId === me);
+    const firstText = firsts ? `현재 ${firsts.rank}위 · 1등 ${firsts.firsts}개` : '1등인 맵 없음';
+    if (want('honor-conqueror')) out.push({ id: 'honor-conqueror', text: firstText });
+    if (want('honor-hunter')) out.push({ id: 'honor-hunter', text: firstText });
+    if (want('honor-maker')) {
+      // Places among this week's most started maps, as the payout counts them (equal starts share a place).
+      let n = 0, placeOf = 0, last = -1, mine: number | null = null;
+      for await (const w of ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week)).order('desc')) {
+        const m = await ctx.db.get(w.mapId);
+        if (!m) continue;
+        n++;
+        if (w.starts !== last) { placeOf = n; last = w.starts; }
+        if (m.ownerId === me) { mine = placeOf; break; }
+        if (n >= 200) break;
+      }
+      out.push({ id: 'honor-maker', text: place(mine, '플레이된 내 맵 없음') });
+    }
+    if (want('honor-hearts')) {
+      const h = (await weekHearts(ctx, week)).ranked.find((r) => r.userId === me);
+      out.push({ id: 'honor-hearts', text: h ? `이번 주 ${h.rank}위 · 하트 ${h.firsts}개` : '이번 주 하트 없음' });
+    }
+    return out;
   },
 });

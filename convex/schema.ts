@@ -58,6 +58,12 @@ export default defineSchema({
   }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
+  // What happened for a player while they were away: hearts on their maps, goals and titles given by the server,
+  // a week's rewards, a map taken down. `key` gathers repeats (hearts on one map) into one unread line.
+  notifications: defineTable({
+    userId: v.id('users'), kind: v.string(), text: v.string(), at: v.number(), read: v.boolean(),
+    key: v.optional(v.string()), count: v.optional(v.number()),
+  }).index('by_user_at', ['userId', 'at']).index('by_user_read', ['userId', 'read']).index('by_user_key', ['userId', 'key']),
   // Who has played a shared map at least once (a run issued, signed in): only they may give it a heart. Kept for good.
   mapPlays: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
   // A report of a shared map, for the admin to look at.
@@ -119,6 +125,8 @@ export default defineSchema({
     week: v.string(), userId: v.id('users'), rank: v.optional(v.number()), steady: v.boolean(), coins: v.number(), seen: v.boolean(),
     // The place of their map among the week's most started (its maker is paid for it), and honours earned with the week.
     maker: v.optional(v.number()), honors: v.optional(v.array(v.string())),
+    // The place of their maps among the week's most hearted makers (from 3.15.0; the first is paid for it).
+    hearts: v.optional(v.number()),
   }).index('by_week', ['week']).index('by_user_seen', ['userId', 'seen']),
   dailyProgress: defineTable({
     userId: v.id('users'), day: v.string(),

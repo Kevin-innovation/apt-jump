@@ -226,17 +226,20 @@ export const board = query({
       top.push({ rank: prev && prev.score === r.score ? prev.rank : top.length + 1, nickname: user?.nickname ?? '(탈퇴)', title: titleById(user?.equippedTitle)?.name ?? null, badge: achievementById(user?.badge)?.id ?? null, costume: user?.costume, score: r.score, distance: r.distance, mine: r.userId === me });
       if (top.length >= TOP) break;
     }
-    const own = me && (await bestOf(ctx, week, me, cutoff));
-    let mine = null;
-    if (own) {
-      const above = new Set<Id<'users'>>();
-      let read = 0;
-      for await (const r of ctx.db.query('scores').withIndex('by_week_score', (q) => q.eq('week', week).gt('score', own.score))) {
-        if (r.achievedAt >= cutoff) above.add(r.userId);
-        if (++read >= RANK_CAP) break;
-      }
-      mine = { rank: read < RANK_CAP ? above.size + 1 : null, score: own.score, distance: own.distance };
-    }
-    return { top, mine };
+    return { top, mine: me ? await weekStanding(ctx, week, me) : null };
   },
 });
+
+/** Where a player stands on a week's board: their best, and its place (null past the first thousand). Null: no run. */
+export async function weekStanding(ctx: QueryCtx, week: string, userId: Id<'users'>): Promise<{ rank: number | null; score: number; distance: number } | null> {
+  const cutoff = await weekCutoff(ctx, week);
+  const own = await bestOf(ctx, week, userId, cutoff);
+  if (!own) return null;
+  const above = new Set<Id<'users'>>();
+  let read = 0;
+  for await (const r of ctx.db.query('scores').withIndex('by_week_score', (q) => q.eq('week', week).gt('score', own.score))) {
+    if (r.achievedAt >= cutoff) above.add(r.userId);
+    if (++read >= RANK_CAP) break;
+  }
+  return { rank: read < RANK_CAP ? above.size + 1 : null, score: own.score, distance: own.distance };
+}

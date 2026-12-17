@@ -320,6 +320,18 @@ describe('shared maps', () => {
     const got = await t.run(async (ctx) => (await ctx.db.query('achievementUnlocks').collect()).map((u) => [u.userId, u.achievementId]));
     expect(got).toEqual(expect.arrayContaining([[a.id, 'hearts-1'], [b.id, 'given-1']]));
     expect(await t.query(api.maps.leaders, { by: 'hearts' })).toMatchObject({ top: [{ rank: 1, firsts: 1 }] });
+    expect(await t.query(api.maps.leaders, { by: 'heartsWeek' })).toMatchObject({ top: [{ rank: 1, firsts: 1 }] });
+    // The maker hears of it at the bell (with the goal and title it gave); a second heart there joins the same line.
+    const bell = await a.as.query(api.notifications.list, {});
+    expect(bell.items.find((n) => n.kind === 'heart')?.text).toBe('비이님이 「바꾼 이름」에 하트를 눌렀어요');
+    expect(bell.unread).toBe(3);
+    await b.as.mutation(api.maps.like, { id });
+    await b.as.mutation(api.maps.like, { id });
+    const again = await a.as.query(api.notifications.list, {});
+    expect(again.items.filter((n) => n.kind === 'heart').map((n) => n.text)).toEqual(['「바꾼 이름」에 하트 2개가 새로 왔어요 (최근 비이님)']);
+    expect(again.unread).toBe(3);
+    await a.as.mutation(api.notifications.markRead, {});
+    expect((await a.as.query(api.notifications.list, {})).unread).toBe(0);
     await expect(a.as.mutation(api.maps.like, { id })).rejects.toThrow('내가 올린');
     await b.as.mutation(api.maps.report, { id, reason: 'name' });
     await b.as.mutation(api.maps.report, { id, reason: 'other' });
@@ -448,13 +460,19 @@ describe('weekly rewards', () => {
     await t.mutation(internal.rewards.payLastWeek, { week }); // a second run pays nothing more
     await expect(t.mutation(internal.rewards.payLastWeek, { week: '2026-11-23' })).rejects.toThrow(); // under way
     const after = await Promise.all([a, b, c, d].map(coins));
-    // An honour pays its achievement's coins on top: a won the week, c made its most started map, b holds most firsts.
+    // An honour pays its achievement's coins on top: a won the week, c made its most started map, b holds most firsts;
+    // the first three of the week are on its podium, and b is among the first three of the user maps too.
     const honor = achievementReward('honor-champion');
-    expect(after.map((x, i) => x - before[i]!)).toEqual([5000 + honor, 3000 + honor, 3000 + 3000 + honor, 300]);
-    expect(await b.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 3000, maker: null, honors: ['honor-conqueror'] }]);
-    expect(await c.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 6000, maker: 1, honors: ['honor-maker'] }]);
+    expect(after.map((x, i) => x - before[i]!)).toEqual([5000 + 2 * honor, 3000 + 3 * honor, 3000 + 3000 + 2 * honor, 300]);
+    expect(await a.as.query(api.rewards.unseen, {})).toMatchObject([{ honors: ['honor-champion', 'honor-podium'] }]);
+    expect(await b.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 3000, maker: null, hearts: null, honors: ['honor-podium', 'honor-conqueror', 'honor-hunter'] }]);
+    expect(await c.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 6000, maker: 1, hearts: null, honors: ['honor-podium', 'honor-maker'] }]);
+    // The bell tells each of them: the coins, and every honour as a goal and a title.
+    const bell = await c.as.query(api.notifications.list, {});
+    expect(bell.unread).toBe(5);
+    expect(bell.items.map((n) => n.kind).sort()).toEqual(['achievement', 'achievement', 'title', 'title', 'week']);
     await b.as.mutation(api.rewards.markSeen, {});
     expect(await b.as.query(api.rewards.unseen, {})).toEqual([]);
-    expect(await d.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: null, steady: true, coins: 300, maker: null, honors: [] }]);
+    expect(await d.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: null, steady: true, coins: 300, maker: null, hearts: null, honors: [] }]);
   });
 });

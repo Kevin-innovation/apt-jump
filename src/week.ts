@@ -10,4 +10,6 @@ function monday(t: number): number {
 export function weekKey(t: number): string { return new Date(monday(t) * DAY).toISOString().slice(0, 10); }
 /** When the week of t ends: next Monday 00:00 in Korea. */
 export function weekEnd(t: number): number { return (monday(t) + 7) * DAY - KST; }
+/** When a week (its Monday's key) begins: Monday 00:00 in Korea. */
+export function weekStart(week: string): number { return Date.parse(week) - KST; }
 export const isWeekKey = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
