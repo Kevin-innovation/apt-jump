@@ -13,14 +13,18 @@ export const LIMITS = {
 } as const;
 /** The narrowest gap that still leaves a column of rising air in it (it stops 4px short of both roofs). */
 export const VENT_MIN_GAP = 2;
-export const ITEM_TYPES = ['coin', 'gold', 'diamond', 'ac', 'tank', 'box', 'bar', 'spike', 'puddle', 'line', 'drone', 'pigeon', ...POWER_KINDS] as const;
+export const ITEM_TYPES = ['coin', 'gold', 'diamond', 'ac', 'tank', 'box', 'bar', 'spike', 'puddle', 'line', 'drone', 'pigeon', 'secret', ...POWER_KINDS] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const ITEM_NAMES: Record<ItemType, string> = {
   coin: '동전', gold: '분홍 동전', diamond: '다이아', ac: '실외기', tank: '물탱크', box: '상자', bar: '배관', spike: '가시', puddle: '물웅덩이',
-  line: '빨랫줄', drone: '드론', pigeon: '비둘기',
+  line: '빨랫줄', drone: '드론', pigeon: '비둘기', secret: '숨은 코인',
   ...POWER_NAMES,
 };
 export const isPower = (t: ItemType): t is PowerKind => (POWER_KINDS as readonly string[]).includes(t);
+/** Hidden coins a map may hold. */
+export const MAX_SECRETS = 3;
+/** How many hidden coins a map holds. */
+export const secretCount = (m: GameMap) => m.segments.reduce((n, s) => n + s.items.filter((it) => it.t === 'secret').length, 0);
 /** A puddle's width in units. */
 export const PUDDLE_W = 5;
 export const LINE_W = 5;
@@ -118,6 +122,7 @@ export function checkMap(m: GameMap): MapProblem[] {
   const starts = segmentStarts(m);
   if (starts[segs.length - 1]! + last.w > LIMITS.length) bad(null, '맵이 너무 깁니다.');
   if (last.road) bad(segs.length - 1, '마지막 구간에는 도로를 놓을 수 없습니다.');
+  if (secretCount(m) > MAX_SECRETS) bad(null, `숨은 코인은 ${MAX_SECRETS}개까지입니다.`);
 
   segs.forEach((s, i) => {
     const next = segs[i + 1];
@@ -156,7 +161,7 @@ class FixedCity implements City {
 /** Builds a course. Call only with a map that passed checkMap, or to preview. */
 export function buildCourse(m: GameMap): Course {
   const starts = segmentStarts(m);
-  let id = 1;
+  let id = 1, slot = 0;
   const roofs = m.segments.map((s, i): Roof => {
     const lead = i === 0 ? 200 : 0; // roof behind the start line
     const x = starts[i]! * UNIT, y = -s.h * UNIT;
@@ -175,6 +180,7 @@ export function buildCourse(m: GameMap): Course {
       else if (it.t === 'line') r.lines.push({ id: id++, x: ix, w: LINE_W * UNIT, y: iy, style: it.x % 4 });
       else if (it.t === 'drone') r.enemies.push({ id: id++, kind: 'drone', x: ix, y: iy, amp: 8, phase: (it.x % 8) / 8 });
       else if (it.t === 'pigeon') r.enemies.push({ id: id++, kind: 'pigeon', x: ix, y: y - 13, amp: 0, phase: 0 });
+      else if (it.t === 'secret') (r.secrets ??= []).push({ x: ix, y: iy, slot: slot++, taken: false });
       else if (isPower(it.t)) r.powers.push({ id: id++, kind: it.t, x: ix, y: iy, taken: false });
       else r.coins.push({ x: ix, y: iy, kind: it.t, taken: false });
     }
@@ -212,19 +218,20 @@ export function maxTestStart(m: GameMap, segment: number): number {
  * The map's course with its start moved to `at`: the same course shifted so that this spot lies where runs begin, so
  * the runner sets off there at the map's own starting speed (and gains from there). Only for trying a map out.
  */
-export function testCourse(m: GameMap, at: TestStart): Course {
+export function testCourse(m: GameMap, at: TestStart, keepPace = false): Course {
   const course = buildCourse(m), s = m.segments[at.segment];
   if (!s) return course;
   const dx = (segmentStarts(m)[at.segment]! + Math.max(0, Math.min(at.x, maxTestStart(m, at.segment)))) * UNIT - START_X;
   const move = (o: { x: number }) => { o.x -= dx; };
   for (const r of course.city.roofs) {
     move(r);
-    [...r.obstacles, ...r.lines, ...r.coins, ...r.powers, ...r.enemies, ...(r.puddles ?? []), ...(r.spikes ?? [])].forEach(move);
+    [...r.obstacles, ...r.lines, ...r.coins, ...r.powers, ...r.enemies, ...(r.puddles ?? []), ...(r.spikes ?? []), ...(r.secrets ?? [])].forEach(move);
     if (r.vent) move(r.vent);
     if (r.road) { move(r.road); r.road.rampStart -= dx; r.road.rampEnd -= dx; }
     if (r.route) { move(r.route); r.route.rampStart -= dx; r.route.rampEnd -= dx; }
   }
-  return { city: new FixedCity(course.city.roofs, course.city.goalX! - dx), pace: course.pace, startY: -s.h * UNIT };
+  // keepPace: the speed the course has there (practice), else the map's starting speed (an editor's test).
+  return { city: new FixedCity(course.city.roofs, course.city.goalX! - dx), pace: keepPace ? { ...course.pace, from: dx } : course.pace, startY: -s.h * UNIT };
 }
 
 const seg = (w: number, gap: number, items: MapItem[] = [], more: Partial<Segment> = {}): Segment =>

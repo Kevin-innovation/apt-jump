@@ -21,6 +21,8 @@ export default defineSchema({
     checkInDay: v.optional(v.string()), streak: v.optional(v.number()),
     // New maps shared on one day (in Korea): the day, and how many so far. Taking one down doesn't give its place back.
     mapDay: v.optional(v.string()), mapsToday: v.optional(v.number()),
+    // 3.18.0: stars from first clears of shared maps, and hidden coins found on them (both kept as totals).
+    stars: v.optional(v.number()), secretCoins: v.optional(v.number()),
   }).index('by_nickKey', ['nickKey']).index('by_lastActive', ['lastActiveAt']),
 
   // One issued run. It can be handed in once, by the player it was issued to.
@@ -58,6 +60,8 @@ export default defineSchema({
     holderId: v.optional(v.union(v.id('users'), v.null())),
     // Players who liked it, and who reported it (both one per player).
     likes: v.optional(v.number()), reports: v.optional(v.number()),
+    // 3.18.0: hidden coins it holds (absent: none), and its star votes from players who finished it (sum and count).
+    secrets: v.optional(v.number()), starSum: v.optional(v.number()), starVotes: v.optional(v.number()),
   }).index('by_owner', ['ownerId']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
@@ -73,7 +77,12 @@ export default defineSchema({
     key: v.optional(v.string()), count: v.optional(v.number()),
   }).index('by_user_at', ['userId', 'at']).index('by_user_read', ['userId', 'read']).index('by_user_key', ['userId', 'key']),
   // Who has played a shared map at least once (a run issued, signed in): only they may give it a heart. Kept for good.
-  mapPlays: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']),
+  // 3.18.0, all optional (absent: none yet): runs started, the furthest reached in percent (100: finished), the hidden
+  // coins held (one bit a slot), the stars its first clear paid, and the player's star vote (1 to 10).
+  mapPlays: defineTable({
+    mapId: v.id('maps'), userId: v.id('users'),
+    attempts: v.optional(v.number()), best: v.optional(v.number()), coins: v.optional(v.number()), stars: v.optional(v.number()), vote: v.optional(v.number()),
+  }).index('by_map_user', ['mapId', 'userId']),
   // A report of a shared map, for the admin to look at.
   // reason: 'name' (an unfit name), 'impossible' (can't be finished) or 'other'; absent on reports from before reasons.
   mapReports: defineTable({ mapId: v.id('maps'), userId: v.id('users'), reason: v.optional(v.string()) }).index('by_map_user', ['mapId', 'userId']),

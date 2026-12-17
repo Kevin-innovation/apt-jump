@@ -18,7 +18,10 @@ export interface ShopState { coins: number; owned: string[]; costume: string; ef
 export interface BoardEntry { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; deco?: string; score: number; distance: number; mine: boolean }
 export interface Board { top: BoardEntry[]; mine: { rank: number | null; score: number; distance: number } | null }
 /** `bestBy` holds the best time (the first to reach it), shared by `bestTied` players in all. */
-export interface SharedMapInfo { id: string; title: string; author: string; segments: number; mine: boolean; best: number | null; bestBy?: string | null; bestTied?: number; createdAt?: number; updatedAt?: number; /** When an update last changed its content; absent if none has. */ contentUpdatedAt?: number; /** Verified completions over the map's life: what 인기순 goes by. */ plays?: number; /** The card's counts, both from 3.7.1: public runs started, finished or not, and those verified clear. */ rateAttempts?: number; rateCompletions?: number; /** Starts this ranking week. */ weekStarts?: number; likes?: number; /** The signed-in player likes it. */ liked?: boolean; /** The signed-in player has played it (a heart asks for that). */ played?: boolean }
+export interface SharedMapInfo { id: string; title: string; author: string; segments: number; mine: boolean; best: number | null; bestBy?: string | null; bestTied?: number; createdAt?: number; updatedAt?: number; /** When an update last changed its content; absent if none has. */ contentUpdatedAt?: number; /** Verified completions over the map's life: what 인기순 goes by. */ plays?: number; /** The card's counts, both from 3.7.1: public runs started, finished or not, and those verified clear. */ rateAttempts?: number; rateCompletions?: number; /** Starts this ranking week. */ weekStarts?: number; likes?: number; /** The signed-in player likes it. */ liked?: boolean; /** The signed-in player has played it (a heart asks for that). */ played?: boolean; /** Hidden coins it holds, the stars a first clear gives, and star votes cast. */ secrets?: number; stars?: number; votes?: number; /** The signed-in player's own: runs started, furthest in percent (100: finished), hidden coins held (a bit a slot), their star vote (0: none). */ my?: MapMine }
+export interface MapMine { attempts: number; best: number; coins: number; vote: number }
+/** What a verified clear of a shared map gave: a new best time, stars (first clear), hidden coins found and shop coins. */
+export interface MapClear { timeMs: number; best: boolean; stars: number; found: number; paid: number }
 export type MapOrder = 'new' | 'old' | 'popular' | 'liked';
 export type MapTierName = 'new' | 'easy' | 'mid' | 'hard' | 'brutal';
 export interface MapSocial { likes: number; liked: boolean; reported: boolean; played: boolean; mine: boolean }
@@ -118,7 +121,11 @@ export interface Online {
   mapStart(id: string): Promise<{ runId: string; json: string }>;
   /** Counts a start of a public map that gets no ranked run. */
   countMapStart(id: string): Promise<void>;
-  mapFinish(runId: string, replay: string): Promise<{ timeMs: number; best: boolean }>;
+  mapFinish(runId: string, replay: string): Promise<MapClear>;
+  /** How far an unfinished run got, in percent: raises the player's own furthest mark. */
+  mapProgress(runId: string, pct: number): Promise<{ best: number; attempts: number; record: boolean }>;
+  /** Stars (1 to 10) from a player who finished the map. */
+  rateMap(id: string, stars: number): Promise<{ stars: number; votes: number }>;
   /** The current content's times, or an earlier one's. */
   mapBoard(id: string, bodyId?: string): Promise<MapBoard | null>;
   /** Earlier contents of a map that have times, latest first. */

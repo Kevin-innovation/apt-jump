@@ -1,5 +1,5 @@
 import { START_X, type Game, type GameEvent } from './game';
-import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoadSign, drawRoute, drawSpikes, drawScaffold, drawTank, drawWarning, powerColor } from './art';
+import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoadSign, drawRoute, drawSpikes, drawScaffold, drawTank, drawWarning, powerColor } from './art';
 import { GLIDE_FALL, MAGNET_RANGE, POWER_NAMES } from './items';
 import { missionText } from './missions';
 import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, MAX_BOOST, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
@@ -722,6 +722,7 @@ export class Renderer {
       case 'coin': if (e.kind === 'diamond') { burst(22, e.x, e.y, ['#6ee8ff', '#fff', '#2fa8e0'], 130); pop(e.x, e.y - 6, `다이아 +${e.points}`, '#8ff4ff'); break; }
         burst(e.kind === 'gold' ? 12 : 6, e.x, e.y, e.kind === 'gold' ? ['#ff7ad9', '#fff'] : ['#ffcf4a', '#fff6c0'], 80); break;
       case 'perfectBonus': pop(e.x, e.y - 6, `퍼펙트 +${e.points}`, '#7dfff0'); break;
+      case 'secret': burst(26, e.x, e.y, ['#e8ecf8', '#ffd85a', '#fff'], 140); pop(e.x, e.y - 8, `숨은 코인 ${e.slot + 1}!`, '#ffd85a'); break;
       case 'airjump':
         this.squash = -0.1;
         burst(12, p.x + 5, p.y, ['#ffffff', '#8ff4ff', '#b8a8ff'], 90, -10, 60);
@@ -887,6 +888,8 @@ export class Renderer {
         const s = (c.kind === 'gold' ? this.sprites.gold : this.sprites.coin)[f]!;
         g.drawImage(s, Math.round(c.x - cx - 3), Math.round(c.y - cy - 3 + Math.sin(this.t * 4 + c.x * 0.05)));
       }
+      // Hidden coins: dimmed where this player already holds that one.
+      for (const c of r.secrets ?? []) if (!c.taken) drawSecret(g, Math.round(c.x - cx - 6), Math.round(c.y - cy - 6 + Math.sin(this.t * 3) * 2), this.t, (this.secretsHeld >> c.slot & 1) === 1);
     }
 
     // Every roof: spikes placed past a roof's end must show wherever they can kill.
@@ -1074,6 +1077,8 @@ export class Renderer {
 
   /** Flags to chase along the endless city, in metres: my best, this week's first. */
   marks: { m: number; label: string; color: string }[] = [];
+  /** Hidden coins of the map being run that the player already holds, one bit a slot: drawn dim. */
+  secretsHeld = 0;
   /** Each flag on the roof under it (or the last roof before its gap), with its name above. */
   private drawMarks(game: Game, cx: number, cy: number): void {
     if (game.progress !== null) return;

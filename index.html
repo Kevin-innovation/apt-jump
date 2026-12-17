@@ -83,6 +83,7 @@
     <nav>
       <button type="button" data-act="resume" class="primary">이어 달리기</button>
       <button type="button" data-act="restart">처음부터</button>
+      <button type="button" data-act="practice" id="pause-practice" hidden>연습 모드</button>
       <button type="button" data-act="settings">설정</button>
       <button type="button" data-act="home">타이틀로</button>
     </nav>
@@ -100,6 +101,7 @@
     <p id="r-medal" class="ye"></p>
     <p id="r-online" class="keys" role="status"></p>
     <p id="r-like-row" class="r-like-row" hidden><button type="button" id="r-like" aria-pressed="false">♡ 이 맵 좋아요</button></p>
+    <div id="r-stars" class="r-stars" role="group" aria-label="이 맵 난이도 별점" hidden><span>난이도 별점</span></div>
     <dl>
       <div><dt>거리</dt><dd id="r-dist"></dd></div>
       <div><dt>동전</dt><dd id="r-coins"></dd></div>
@@ -113,6 +115,7 @@
     </dl>
     <nav>
       <button type="button" data-act="restart" class="primary">다시 달리기</button>
+      <button type="button" data-act="practice" id="r-practice" hidden>연습 모드</button>
       <button type="button" data-act="ranking" id="r-ranking">주간 순위</button>
       <button type="button" data-act="home">타이틀로</button>
     </nav>

@@ -5,7 +5,7 @@ import { achievementById, titleById } from '../src/achievements';
 import { dayKey } from '../src/daily';
 import { mapTier, type MapTier } from '../src/maptier';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
-import { cleanTitle, LIMITS, parseMap, serializeMap, type GameMap } from '../src/maps';
+import { cleanTitle, LIMITS, parseMap, secretCount, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
 import { weekKey, weekStart } from '../src/week';
 import { internal } from './_generated/api';
@@ -179,11 +179,11 @@ export const shareSettle = internalMutation({
       const title = (target.renamedAt ?? 0) > run.startedAt ? target.title : map.title;
       mapId = target._id;
       // A new content has no times yet, so nobody holds its first place.
-      await ctx.db.patch(mapId, { title, segments: map.segments.length, bodyId, updatedAt: now, ...(bodyId === target.bodyId ? {} : { contentUpdatedAt: now, holderId: null }) });
+      await ctx.db.patch(mapId, { title, segments: map.segments.length, bodyId, updatedAt: now, secrets: secretCount(map), ...(bodyId === target.bodyId ? {} : { contentUpdatedAt: now, holderId: null }) });
       if (bodyId !== target.bodyId && target.holderId) await addMaker(ctx, target.holderId, { firsts: -1 });
     } else {
       const bodyId = await ctx.db.insert('mapBodies', { json });
-      mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0, holderId: null, likes: 0 });
+      mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0, holderId: null, likes: 0, secrets: secretCount(map) });
       await ctx.db.patch(userId, { mapDay: dayKey(now), mapsToday: (await sharedToday(ctx, userId, now)) + 1 });
       await addSharedMaps(ctx, 1);
     }
@@ -306,12 +306,46 @@ export const report = mutation({
 /** What the map's own screen shows besides its times: its likes and what the player has done about it. Open to guests. */
 /** The player has started a run of the map at least once. */
 export async function playedBy(ctx: QueryCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<boolean> {
-  return !!(await ctx.db.query('mapPlays').withIndex('by_map_user', (q) => q.eq('mapId', mapId).eq('userId', userId)).first());
+  return !!(await playRow(ctx, mapId, userId));
 }
-/** Notes that the player has played the map, once. */
+/** The player's own row for a map: their starts, furthest reach, hidden coins and vote. */
+export async function playRow(ctx: QueryCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<Doc<'mapPlays'> | null> {
+  return await ctx.db.query('mapPlays').withIndex('by_map_user', (q) => q.eq('mapId', mapId).eq('userId', userId)).first();
+}
+/** Counts a run the player starts on the map (and so notes that they have played it). */
 export async function notePlay(ctx: MutationCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<void> {
-  if (!(await playedBy(ctx, mapId, userId))) await ctx.db.insert('mapPlays', { mapId, userId });
+  const row = await playRow(ctx, mapId, userId);
+  if (row) await ctx.db.patch(row._id, { attempts: (row.attempts ?? 0) + 1 });
+  else await ctx.db.insert('mapPlays', { mapId, userId, attempts: 1 });
 }
+
+/** Votes a map needs before its stars are its players' average. */
+export const STAR_VOTES = 3;
+/** Stars a map gives for a first clear: its players' average once enough have voted, else by how hard it has proved. */
+export function mapStars(m: Doc<'maps'>): number {
+  if ((m.starVotes ?? 0) >= STAR_VOTES) return Math.max(1, Math.min(10, Math.round((m.starSum ?? 0) / m.starVotes!)));
+  return ({ new: 1, easy: 2, mid: 4, hard: 6, brutal: 8 } as const)[mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0)];
+}
+
+/** A player who finished a map (not its maker) gives it 1 to 10 stars; voting again changes the vote. */
+export const rate = mutation({
+  args: { mapId: v.id('maps'), stars: v.number() },
+  returns: v.object({ stars: v.number(), votes: v.number() }),
+  handler: async (ctx, { mapId, stars }) => {
+    const userId = await requirePlayer(ctx);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 10) throw new ConvexError('별은 1~10개로 매겨 주세요.');
+    const map = await ctx.db.get(mapId);
+    if (!map) throw new ConvexError('맵을 찾을 수 없습니다.');
+    if (map.ownerId === userId) throw new ConvexError('내 맵에는 별을 줄 수 없어요.');
+    const row = await playRow(ctx, mapId, userId);
+    if (!row || (row.best ?? 0) < 100) throw new ConvexError('완주한 맵에만 별을 줄 수 있어요.');
+    const had = row.vote ?? 0;
+    await ctx.db.patch(row._id, { vote: stars });
+    const sum = (map.starSum ?? 0) - had + stars, votes = (map.starVotes ?? 0) + (had ? 0 : 1);
+    await ctx.db.patch(mapId, { starSum: sum, starVotes: votes });
+    return { stars: sum / votes, votes };
+  },
+});
 
 export const social = query({
   args: { id: v.id('maps') },
@@ -453,13 +487,15 @@ async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotI
 async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
   const { holder: _, ...record } = await fastest(ctx, m);
   const liked = !!me && !!(await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', m._id).eq('userId', me as Id<'users'>)).unique());
-  const played = !!me && (await playedBy(ctx, m._id, me as Id<'users'>));
+  const row = me ? await playRow(ctx, m._id, me as Id<'users'>) : null, played = !!row;
   const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   return {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
     weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked, played,
+    secrets: m.secrets ?? 0, stars: mapStars(m), votes: m.starVotes ?? 0,
+    ...(row ? { my: { attempts: row.attempts ?? 0, best: row.best ?? 0, coins: row.coins ?? 0, vote: row.vote ?? 0 } } : {}),
     ...record,
   };
 }

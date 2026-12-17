@@ -7,7 +7,7 @@ import { FirstVisit } from './entry';
 import { watchReleases } from './updates';
 import { Game, type GameEvent } from './game';
 import { Input } from './input';
-import { buildCourse, blankMap, PRACTICE, type GameMap, parseMap, serializeMap, testCourse, type TestStart } from './maps';
+import { buildCourse, blankMap, maxTestStart, PRACTICE, type GameMap, parseMap, segmentStarts, serializeMap, testCourse, type TestStart, UNIT } from './maps';
 import { downloadMap, MapScreen } from './mapscreen';
 import { MapStore, MAX_MAPS } from './mapstore';
 import { PatchTest } from './patchtest';
@@ -32,7 +32,7 @@ export type Phase = 'title' | 'playing' | 'countdown' | 'paused' | 'dying' | 're
 /** What is being played, so a restart repeats it and scores never mix. */
 /** `shared` marks a published map: only its runs are ranked by time, never the shelf's or the editor's. */
 /** `share` marks the maker's run that publishes a map of the shelf (new, or a new version of `sharedId`). */
-type Mode = { kind: 'endless' } | { kind: 'map'; map: GameMap; id: string | null; from: 'maps' | 'editor'; shared?: string; share?: { sharedId: string | null }; /** An editor test that begins partway. */ start?: TestStart };
+type Mode = { kind: 'endless' } | { kind: 'map'; map: GameMap; id: string | null; from: 'maps' | 'editor'; shared?: string; share?: { sharedId: string | null }; /** An editor test that begins partway. */ start?: TestStart; /** Practice: no record, and a fall starts again from the last landing. */ practice?: boolean };
 declare global {
   interface Window { patch?: EventTarget & { quality?: 'low' | 'medium' | 'high' } }
 }
@@ -202,6 +202,9 @@ function saveMap(): boolean {
 
 function playMap(map: GameMap, id: string | null, from: 'maps' | 'editor', shared?: string): void {
   mode = { kind: 'map', map: structuredClone(map), id, from, shared };
+  checkpoint = null; practiceFalls = 0;
+  // Hidden coins this player already holds on the map are drawn dim.
+  view.secretsHeld = shared ? onlineUi.mineOf(shared)?.coins ?? 0 : 0;
   startRun();
 }
 
@@ -246,6 +249,7 @@ function startRun(): void {
   const ticket = ++starting;
   const shared = mode.kind === 'map' ? mode.shared : undefined;
   const share = mode.kind === 'map' ? mode.share : undefined;
+  if (practicing()) { begin(null, practiceNote()); return; }
   if (share) {
     if (!online || !onlineUi.signedIn) { shelfNote('로그인하고 닉네임을 정하면 맵을 공유할 수 있어요.'); return; }
     if (sharing) { shelfNote('앞서 완주한 맵을 올리는 중이에요. 잠시 뒤 다시 해 주세요.'); return; }
@@ -291,18 +295,37 @@ function startRun(): void {
 /** What the server issued: a city's seed, or a published map as it is now. */
 interface Issued { runId: string; seed?: number; seeds?: number[]; map?: GameMap }
 
+const practiceNote = () => `연습 모드 · 기록 없음 · 넘어지면 마지막 착지 지점부터${practiceFalls ? ` · ${practiceFalls}번 넘어짐` : ''}`;
+/** Where a practice run starts again after a fall: the last roof landed on. */
+let checkpoint: TestStart | null = null;
+/** Falls in this practice. */
+let practiceFalls = 0;
+const practicing = () => mode.kind === 'map' && !!mode.practice;
+/** A landing on a roof or a scaffold, in practice, is the place to start again from. */
+function markCheckpoint(): void {
+  if (mode.kind !== 'map' || !mode.practice) return;
+  const p = game.player, kind = p.ground?.kind;
+  if (kind !== 'roof' && kind !== 'scaffold') return;
+  const units = (p.x + (p.pace.from ?? 0)) / UNIT, starts = segmentStarts(mode.map);
+  let i = starts.length - 1;
+  while (i > 0 && starts[i]! > units) i--;
+  const along = Math.floor(units - starts[i]!) - 1;
+  if (along < 0 || along > mode.map.segments[i]!.w) return;
+  checkpoint = { segment: i, x: Math.min(along, maxTestStart(mode.map, i)) };
+}
+
 function begin(run: Issued | null, why: string): void {
   const away = phase === 'issuing' && awayAtStart;
   ui.wait('');
   ranked = run && { runId: run.runId, recorder: new Recorder(), map: mode.kind === 'map', share: mode.kind === 'map' ? mode.share : undefined };
-  if (!testing) track('run_start', { mode: mode.kind === 'map' ? 'map' : run ? 'ranked' : 'guest' });
+  if (!testing && !practicing()) track('run_start', { mode: mode.kind === 'map' ? 'map' : run ? 'ranked' : 'guest' });
   // The content the server fixed this run to is the one played.
   if (mode.kind === 'map' && run?.map) mode = { ...mode, map: run.map };
   ui.onlineNote(why);
   unrankedNote = why;
   const c = run?.seeds ? { runId: run.runId, seeds: [...run.seeds], asking: false, lastAsk: 0, startedAt: performance.now() } : null;
   city = c;
-  game = mode.kind === 'map' ? new Game(mode.start ? testCourse(mode.map, mode.start) : buildCourse(mode.map))
+  game = mode.kind === 'map' ? new Game(mode.practice && checkpoint ? testCourse(mode.map, checkpoint, true) : mode.start ? testCourse(mode.map, mode.start) : buildCourse(mode.map))
     : c ? new Game((k) => c.seeds[k] ?? null)
     : new Game(run?.seed !== undefined ? run.seed : testing ? TEST_SEED : Math.floor(Math.random() * 2 ** 31));
   ui.homeLabel(mode.kind === 'endless' ? '타이틀로' : mode.from === 'editor' ? '편집기로' : '맵 목록으로');
@@ -395,6 +418,10 @@ function pause(): void {
   input.release();
   audio.stop();
   ui.count(null); ui.hint(false);
+  // A map's run can go into practice from here, and practice back to the real run.
+  const practice = document.getElementById('pause-practice')!;
+  practice.hidden = mode.kind !== 'map' || !!mode.share;
+  practice.textContent = practicing() ? '본 도전으로' : '연습 모드';
   ui.show('pause');
 }
 
@@ -424,7 +451,11 @@ function act(a: Act): void {
     case 'daily': ui.show('daily'); void daily.open(); break;
     case 'notices': void notices.open(); break;
     case 'start': mode = { kind: 'endless' }; startRun(); break;
-    case 'restart': startRun(); break;
+    case 'restart': checkpoint = null; practiceFalls = 0; startRun(); break;
+    case 'practice':
+      // From a run of a map into practice, and from practice back to a real run.
+      if (mode.kind === 'map') { mode = { ...mode, practice: !mode.practice, share: undefined }; checkpoint = null; practiceFalls = 0; startRun(); }
+      break;
     case 'resume': resume(); break;
     case 'home': if (phase === 'title') title(); else leave(); break;
     case 'maps': openMaps(); break;
@@ -530,6 +561,7 @@ function submitRun(): void {
   const at = ++starting;
   const say = (t: string) => { if (at === starting) ui.onlineNote(t); };
   onlineUi.offerLike(null);
+  onlineUi.offerStars(null);
   if (run.share) {
     if (!game.finished) { say('완주해야 공유돼요. 「다시 달리기」로 도전하세요.'); return; }
     const localId = mode.kind === 'map' ? mode.id : null, updating = run.share.sharedId !== null, replay = run.recorder.text();
@@ -563,13 +595,25 @@ function submitRun(): void {
         say(me ? `${line} · 이 맵 ${me.rank === null ? '1000위 밖' : `${me.rank}위`} (${timeText(me.timeMs)})` : `${line} · 이 맵 기록 없음`);
       }, () => say(line));
     };
-    if (!game.finished) { standing('완주해야 기록이 등록돼요.'); return; }
+    if (!game.finished) {
+      // How far it got: the player's own furthest mark on this map, and how many tries it has taken.
+      const pct = Math.floor((game.progress ?? 0) * 100);
+      online.mapProgress(run.runId, pct).then(
+        (r) => standing(r.record ? `진행률 ${pct}% · 최고 기록 갱신! · 도전 ${r.attempts}번째` : `진행률 ${pct}% · 내 최고 ${r.best}% · 도전 ${r.attempts}번째`),
+        () => standing('완주해야 기록이 등록돼요.'),
+      );
+      return;
+    }
     // A finished shared map: the moment to ask whether it was a good one.
     onlineUi.offerLike(mapId ?? null);
+    onlineUi.offerStars(null);
     say('기록을 등록하는 중…');
     online.mapFinish(run.runId, run.recorder.text()).then(
       (r) => {
-        const line = r.best ? `${timeText(r.timeMs)} 내 최단 기록을 등록했어요!` : '내 최단 기록에는 못 미쳤어요.';
+        const gains = [r.stars ? `첫 완주 ★${r.stars}` : '', r.found ? `숨은 코인 ${r.found}개 발견 · 코인 +${r.paid.toLocaleString('ko-KR')}` : ''].filter(Boolean).join(' · ');
+        const line = (r.best ? `${timeText(r.timeMs)} 내 최단 기록을 등록했어요!` : '내 최단 기록에는 못 미쳤어요.') + (gains ? ` · ${gains}` : '');
+        // A finish verified: someone else's map may now be given stars.
+        if (mapId && !onlineUi.isMine(mapId)) onlineUi.offerStars(mapId, onlineUi.mineOf(mapId)?.vote ?? 0);
         say(line);
         standing(line);
         if (ui.screen === 'maptimes') void onlineUi.refreshTimes();
@@ -648,7 +692,7 @@ function onEvent(e: GameEvent): void {
   test?.onEvent(e);
   switch (e.type) {
     case 'jump': audio.play('jump'); break;
-    case 'land': audio.play('land'); break;
+    case 'land': audio.play('land'); markCheckpoint(); break;
     case 'coin': audio.play(e.kind); break;
     case 'airjump': audio.play('air'); break;
     case 'stomp': audio.play('stomp'); input.rumble(60, 0.4); break;
@@ -760,6 +804,8 @@ function frame(now: number): void {
       break;
     }
     case 'dying':
+      // Practice: a fall starts again at once from the last landing.
+      if (practicing() && !game.finished && inPhase > 500) { practiceFalls++; begin(null, practiceNote()); break; }
       if (inPhase > (game.finished ? 1100 : 650)) {
         // Made maps keep their own best; only the endless city counts as a record.
         const shelf = mode.kind === 'map' && mode.id ? maps.get(mode.id) : undefined;
@@ -776,7 +822,12 @@ function frame(now: number): void {
         ui.rankButton(mode.kind === 'endless' ? '주간 순위' : board ? '맵 순위' : null);
         // An update that waited for this run: after a moment to see the result and hand the run in.
         if (pendingUpdate) { const v = pendingUpdate; window.setTimeout(() => { if (phase !== 'playing' && phase !== 'countdown') offerUpdate(v); }, 7000); }
-        if (mode.kind === 'map' && (mode.shared || mode.share)) ui.bestNote(game.finished ? `완주 시간 ${timeText(timeOf(Math.round(game.time / STEP)))}` : '완주하지 못했어요');
+        if (mode.kind === 'map' && (mode.shared || mode.share) && !mode.practice) ui.bestNote(game.finished ? `완주 시간 ${timeText(timeOf(Math.round(game.time / STEP)))}` : `진행률 ${Math.floor((game.progress ?? 0) * 100)}%`);
+        if (mode.kind === 'map' && mode.practice) ui.bestNote(`연습 완주! 넘어진 횟수 ${practiceFalls}번 · 연습은 기록이 남지 않아요`);
+        // A map's run offers practice; practice offers the real run back.
+        const practice = document.getElementById('r-practice')!;
+        practice.hidden = mode.kind !== 'map' || !!mode.share;
+        practice.textContent = practicing() ? '본 도전' : '연습 모드';
         submitRun();
       }
       break;

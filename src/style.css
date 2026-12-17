@@ -866,6 +866,10 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #map-list .card .shelf-stats { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72em; color: #ff9be6; }
 
 /* A map's own screen (like it, or report it with a reason) and the heart after a finished shared map: the game's buttons. */
+.r-stars:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 4px 0; }
+.r-stars > span { width: 100%; text-align: center; font-size: 13px; color: #ffd85a; }
+.r-stars button { width: auto; min-width: 30px; min-height: 30px; padding: 0 4px; font-size: 13px; }
+.r-stars button[aria-pressed="true"] { background: #ffd85a; color: #1a1230; }
 .mt-social:not([hidden]), .r-like-row:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 6px; }
 .mt-social button, .r-like-row button { min-height: 40px; padding: 0 1em; color: #f4f1f8; background: #2c2052; border: 2px solid #7a68b8; }
 .mt-social button:hover:not(:disabled), .r-like-row button:hover:not(:disabled) { background: #3a2c6a; border-color: #b8a8ff; }
@@ -935,6 +939,9 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .card .map-stats { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 .8em; min-width: 0; overflow: hidden; font-size: .72em; line-height: 1; white-space: nowrap; color: #b9addd; }
 #maps #shared-list .card .map-stats > span:not(.rate) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #maps #shared-list .card .map-stats > .week { flex-shrink: 3; color: #ff9be6; }
+#maps #shared-list .card .map-stats > .stars { flex-shrink: 0; color: #ffd85a; }
+#maps #shared-list .card .map-stats > .secrets { flex-shrink: 0; color: #e8ecf8; letter-spacing: .05em; }
+#maps #shared-list .card .map-stats > .mine { flex-shrink: 0; color: #7dfff0; }
 #maps #shared-list .card .map-stats > .rate { display: inline-flex; flex: none; align-items: center; gap: .4em; margin-left: auto; color: var(--tier); font-variant-numeric: tabular-nums; }
 /* The % and the tier's colour say what a bar would. */
 #maps #shared-list .map-stats .meter { display: none; }

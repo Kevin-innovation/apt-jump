@@ -8,7 +8,7 @@ import { components, internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { weekKey } from '../src/week';
 import { action, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { notePlay, refreshHolder } from './maps';
+import { mapStars, notePlay, playRow, refreshHolder } from './maps';
 import { requirePlayer, touch } from './users';
 
 // Best completion times of published maps. They belong to one version of a map's content (its bodyId), for all time.
@@ -95,6 +95,34 @@ export const start = mutation({
   },
 });
 
+/** Shop coins for each hidden coin a player finds on someone else's map, once a coin. */
+export const SECRET_COINS = 100;
+
+/**
+ * How far an unfinished run of the player's open run got, in percent (the page's own count: it only ever raises the
+ * player's own furthest mark, and finishing, which is verified, is the only way to 100).
+ */
+export const progress = mutation({
+  args: { runId: v.id('mapRuns'), pct: v.number() },
+  returns: v.object({ best: v.number(), attempts: v.number(), record: v.boolean() }),
+  handler: async (ctx, { runId, pct }) => {
+    const userId = await requirePlayer(ctx);
+    const run = await ctx.db.get(runId);
+    if (!run || run.userId !== userId) throw new ConvexError('기록을 찾을 수 없습니다.');
+    const row = await playRow(ctx, run.mapId, userId);
+    if (!row) return { best: 0, attempts: 0, record: false };
+    const reach = Math.max(0, Math.min(99, Math.floor(Number.isFinite(pct) ? pct : 0)));
+    // Once a run: the first report closes the ticket, so the same run can't be reported again.
+    if (run.status !== 'open' || reach <= (row.best ?? 0)) {
+      if (run.status === 'open') await ctx.db.patch(runId, { status: 'rejected' });
+      return { best: row.best ?? 0, attempts: row.attempts ?? 0, record: false };
+    }
+    await ctx.db.patch(runId, { status: 'rejected' });
+    await ctx.db.patch(row._id, { best: reach });
+    return { best: reach, attempts: row.attempts ?? 0, record: true };
+  },
+});
+
 /** Takes a run out of circulation before anything is computed, so it can't be handed in twice. */
 export const claim = internalMutation({
   args: { runId: v.id('mapRuns') },
@@ -113,33 +141,56 @@ export const claim = internalMutation({
 });
 
 export const settle = internalMutation({
-  args: { runId: v.id('mapRuns'), steps: v.union(v.null(), v.number()) },
-  returns: v.object({ best: v.boolean() }),
-  handler: async (ctx, { runId, steps }) => {
+  args: { runId: v.id('mapRuns'), steps: v.union(v.null(), v.number()), secrets: v.optional(v.number()) },
+  returns: v.object({ best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number() }),
+  handler: async (ctx, { runId, steps, secrets }) => {
+    const none = { best: false, stars: 0, found: 0, paid: 0 };
     const run = await ctx.db.get(runId);
-    if (!run || run.status !== 'claimed') return { best: false };
+    if (!run || run.status !== 'claimed') return none;
     await ctx.db.patch(runId, { status: steps === null ? 'rejected' : 'done' });
-    if (steps === null) return { best: false };
+    if (steps === null) return none;
     // Every verified finish counts, a best or not; the status above lets each run in once.
     const map = await ctx.db.get(run.mapId);
     // The card's rate only takes a clear whose start it counted.
     if (map) await ctx.db.patch(map._id, { plays: (map.plays ?? 0) + 1, ...(run.rated ? { rateCompletions: (map.rateCompletions ?? 0) + 1 } : {}) });
+    const paid = map ? await clearRewards(ctx, map, run.userId, secrets ?? 0) : { stars: 0, found: 0, paid: 0 };
     const row = { timeMs: timeOf(steps), achievedAt: Date.now() };
     // An old verification row neither blocks the maker's real time nor is overwritten by it.
     const old = await ownRow(ctx, run.bodyId, run.userId, map?.ownerId);
-    if (old && old.timeMs <= row.timeMs) return { best: false };
+    if (old && old.timeMs <= row.timeMs) return { best: false, ...paid };
     if (old) await ctx.db.patch(old._id, row);
     else await ctx.db.insert('mapTimes', { mapId: run.mapId, bodyId: run.bodyId, userId: run.userId, ...row });
     if (map && map.bodyId === run.bodyId) await refreshHolder(ctx, map._id);
-    return { best: true };
+    return { best: true, ...paid };
   },
 });
+
+/**
+ * What a verified clear gives the player: the map's stars on the first clear, and for each hidden coin taken that they
+ * didn't hold, a coin to their count and shop coins. A maker's own map gives neither.
+ */
+async function clearRewards(ctx: MutationCtx, map: Doc<'maps'>, userId: Id<'users'>, taken: number): Promise<{ stars: number; found: number; paid: number }> {
+  const row = await playRow(ctx, map._id, userId), user = await ctx.db.get(userId);
+  if (!row || !user) return { stars: 0, found: 0, paid: 0 };
+  const own = map.ownerId === userId, first = (row.best ?? 0) < 100;
+  const held = row.coins ?? 0, now = held | (taken & ((1 << (map.secrets ?? 0)) - 1)), found = bits(now) - bits(held);
+  const stars = first && !own ? mapStars(map) : 0, paid = own ? 0 : found * SECRET_COINS;
+  await ctx.db.patch(row._id, { best: 100, coins: now, ...(first ? { stars } : {}) });
+  if (stars || found) {
+    await ctx.db.patch(userId, {
+      stars: (user.stars ?? 0) + stars, secretCoins: (user.secretCoins ?? 0) + (own ? 0 : found),
+      coins: (user.coins ?? 0) + paid, coinsEarned: (user.coinsEarned ?? 0) + paid,
+    });
+  }
+  return { stars, found: own ? 0 : found, paid };
+}
+const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 
 /** Hands in a run. The time comes from replaying it here, never from the page. */
 export const finish = action({
   args: { runId: v.id('mapRuns'), replay: v.string() },
-  returns: v.object({ timeMs: v.number(), best: v.boolean() }),
-  handler: async (ctx, { runId, replay }): Promise<{ timeMs: number; best: boolean }> => {
+  returns: v.object({ timeMs: v.number(), best: v.boolean(), stars: v.number(), found: v.number(), paid: v.number() }),
+  handler: async (ctx, { runId, replay }): Promise<{ timeMs: number; best: boolean; stars: number; found: number; paid: number }> => {
     if (replay.length > MAX_REPLAY) throw new ConvexError('기록이 너무 깁니다.');
     const run: { json: string | null; elapsed: number } = await ctx.runMutation(internal.maptimes.claim, { runId });
     const map = run.json === null ? null : parseMap(run.json).map;
@@ -149,8 +200,8 @@ export const finish = action({
       await ctx.runMutation(internal.maptimes.settle, { runId, steps: null });
       throw new ConvexError(run.elapsed < 0 ? '너무 오래된 기록입니다.' : !map ? '내려간 맵의 기록입니다.' : '확인되지 않는 기록이라 등록하지 않았습니다.');
     }
-    const saved: { best: boolean } = await ctx.runMutation(internal.maptimes.settle, { runId, steps: verdict.steps });
-    return { timeMs: timeOf(verdict.steps), best: saved.best };
+    const saved: { best: boolean; stars: number; found: number; paid: number } = await ctx.runMutation(internal.maptimes.settle, { runId, steps: verdict.steps, secrets: verdict.secrets });
+    return { timeMs: timeOf(verdict.steps), ...saved };
   },
 });
 

@@ -146,6 +146,8 @@ export function connect(url: string): Online {
     mapStart: (id) => write(() => client.mutation(api.maptimes.start, { mapId: id as Id<'maps'>, version: SIM_VERSION })),
     countMapStart: async (id) => { await client.mutation(api.maptimes.countStart, { mapId: id as Id<'maps'> }); },
     mapFinish: (runId, replay) => write(() => client.action(api.maptimes.finish, { runId: runId as Id<'mapRuns'>, replay })),
+    mapProgress: (runId, pct) => write(() => client.mutation(api.maptimes.progress, { runId: runId as Id<'mapRuns'>, pct })),
+    rateMap: (id, stars) => write(() => client.mutation(api.maps.rate, { mapId: id as Id<'maps'>, stars })),
     mapBoard: (id, bodyId) => client.query(api.maptimes.board, { mapId: id as Id<'maps'>, ...(bodyId ? { bodyId } : {}) }),
     mapVersions: (id) => client.query(api.maptimes.versions, { mapId: id as Id<'maps'> }),
     shareStart: (json, mapId) => write(() => client.mutation(api.maps.shareStart, { json, version: SIM_VERSION, ...(mapId ? { mapId } : {}) })),

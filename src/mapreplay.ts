@@ -8,7 +8,7 @@ export const timeOf = (steps: number) => Math.round(steps * STEP * 1000);
 export const timeText = (ms: number) => `${(ms / 1000).toFixed(3)}초`;
 
 /** Plays a recorded run of a made map again. Only a run that ends exactly at the goal counts. */
-export function verifyMapReplay(map: GameMap, text: string): { ok: true; steps: number } | { ok: false } {
+export function verifyMapReplay(map: GameMap, text: string): { ok: true; steps: number; secrets: number } | { ok: false } {
   const read = readReplay(text);
   if (!read.ok) return { ok: false };
   const g = new Game(buildCourse(map));
@@ -21,5 +21,5 @@ export function verifyMapReplay(map: GameMap, text: string): { ok: true; steps: 
       g.drain();
     }
   }
-  return g.finished && !g.dead ? { ok: true, steps: read.steps } : { ok: false };
+  return g.finished && !g.dead ? { ok: true, steps: read.steps, secrets: g.secrets } : { ok: false };
 }
