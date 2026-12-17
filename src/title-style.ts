@@ -1,10 +1,10 @@
-import { TITLES, type Title } from './achievements';
+import { TITLES, TRANSCENDENT, type Title } from './achievements';
 export { achievementRank } from './achievements';
 import './title-style.css';
 
 /** How a title looks: a colour theme from what earns it, and how hard it is to earn. Looks only. */
-export interface TitleLook { theme: string; rank: 1 | 2 | 3 | 4 | 5 | 6 }
-export const RARITY = ['일반', '고급', '희귀', '영웅', '전설', '신화'] as const;
+export interface TitleLook { theme: string; rank: 1 | 2 | 3 | 4 | 5 | 6 | 7 }
+export const RARITY = ['일반', '고급', '희귀', '영웅', '전설', '신화', '초월'] as const;
 
 const FIXED: Record<string, TitleLook> = {
   runner: { theme: 'runs', rank: 1 },
@@ -17,6 +17,7 @@ const FIXED: Record<string, TitleLook> = {
   'duo-night': { theme: 'duo', rank: 4 },
   'duo-spotlight': { theme: 'duo', rank: 5 },
   crown: { theme: 'crown', rank: 6 },
+  ...Object.fromEntries(TRANSCENDENT.map(([id, , stat]) => [id, { theme: stat, rank: 7 }])),
 };
 const ALL_ROUNDER_RANK: readonly TitleLook['rank'][] = [2, 3, 4, 5, 5];
 

@@ -938,3 +938,15 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .map-stats .meter { display: inline-block; width: 4.2em; height: 6px; background: #0d0818; box-shadow: 0 0 0 1px #3a2c6a; }
 .map-stats .meter > i { display: block; height: 100%; background: var(--tier); }
 .map-stats .tier { padding: 0 4px; font-style: normal; font-size: .9em; line-height: 1.4; color: #140c2e; background: var(--tier); }
+/*
+ * Every box on a card one size: the maker's and first place's chips share a row in fixed columns (the same in every
+ * card, so they line up down the list) and one height; the rate's percent has a fixed width and the tier tag one
+ * width and height, whatever its word.
+ */
+#shared-list .card small.map-people { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px; }
+.map-people .chip { box-sizing: border-box; min-height: 1.7em; align-items: center; padding: 0 6px; }
+.map-people .chip b { min-width: 0; }
+#shared-list .card .map-stats > .rate { font-variant-numeric: tabular-nums; }
+.map-stats .rate-text { display: inline-block; min-width: 6.2em; text-align: right; white-space: nowrap; }
+.map-stats .tier { box-sizing: border-box; display: inline-grid; place-items: center; width: 4.4em; height: 1.6em; padding: 0; line-height: 1; white-space: nowrap; }
+
