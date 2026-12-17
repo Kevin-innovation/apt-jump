@@ -89,12 +89,12 @@ export class ProfileView {
     pic.className = 'profile-runner';
     $('profile-head').replaceChildren(pic, who);
 
-    const stat = (label: string, value: string) => { const d = el('div', 'profile-stat'); d.append(el('b', '', value), el('span', '', label)); return d; };
+    const stat = (label: string, value: string) => { const d = el('div', 'profile-stat'); d.append(el('span', '', label), el('b', '', value)); return d; };
     const stats = el('div', 'profile-stats');
     stats.append(
       // Three by three: this week and all time, what they ran and earned, what user maps gave them.
       stat('이번 주 순위', p.week ? (p.week.rank ? `${p.week.rank}위` : '1000위 밖') : '기록 없음'),
-      stat('이번 주 최고 점수', p.week ? `${num(p.week.score)}점` : '-'),
+      stat('이번 주 점수', p.week ? `${num(p.week.score)}점` : '-'),
       stat('역대 최고 순위', p.best.rank ? `${p.best.rank}위` : '-'),
       stat('역대 최고 점수', p.best.score ? `${num(p.best.score)}점` : '-'),
       stat('달린 판', `${num(p.runs)}판`),

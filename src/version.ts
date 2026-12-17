@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.17.3', date: '2026-12-17', title: '프로필 숫자 읽기 쉽게',
+    notes: [
+      '프로필 칸마다 「이번 주 순위」 같은 이름을 위에 강조해 먼저 보여 주고, 숫자를 그 아래에 크게 보여요',
+      '맵 목록의 쪽 번호(1 / 2)를 가운데로 맞췄어요',
+    ],
+  },
+  {
     version: '3.17.2', date: '2026-12-17', title: '프로필 3×3, 맵 목록 페이지',
     notes: [
       '프로필 숫자가 3칸씩 세 줄이 됐어요. 역대 최고 순위와 역대 최고 점수가 새로 보여요',
