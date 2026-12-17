@@ -4,7 +4,7 @@ import { shownTitle } from '../maps';
 import { costumeById } from '../shop';
 import { makeSprites } from '../sprites';
 import { titleClasses, zoomable } from '../title-style';
-import { decoClass } from './shopview';
+import { applyDeco } from './shopview';
 import { errorText, type Online, type Profile } from './types';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -67,7 +67,8 @@ export class ProfileView {
   }
 
   private show(p: Profile): void {
-    const name = el('h2', `deco-name ${decoClass(p.deco)}`, p.nickname);
+    const name = el('h2', 'deco-name', p.nickname);
+    applyDeco(name, p.deco);
     name.id = 'profile-name';
     const who = el('div', 'profile-who');
     who.append(name);

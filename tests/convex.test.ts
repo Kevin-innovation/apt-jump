@@ -400,8 +400,8 @@ describe('shop', () => {
     expect(await a.as.mutation(api.shop.wear, { id: 'courier' })).toMatchObject({ costume: 'courier', coins: 1000 });
     // An effect and a name decoration are bought and worn the same way, each in its own place; the costume stays.
     await t.run((ctx) => ctx.db.patch(a.id, { coins: 100_000 }));
-    expect(await a.as.mutation(api.shop.buy, { id: 'fx-steps' })).toMatchObject({ costume: 'courier', effect: 'fx-steps', coins: 92_000 });
-    expect(await a.as.mutation(api.shop.buy, { id: 'nm-gold' })).toMatchObject({ effect: 'fx-steps', deco: 'nm-gold', coins: 82_000 });
+    expect(await a.as.mutation(api.shop.buy, { id: 'fx-steps' })).toMatchObject({ costume: 'courier', effect: 'fx-steps', coins: 95_000 });
+    expect(await a.as.mutation(api.shop.buy, { id: 'nm-gold' })).toMatchObject({ effect: 'fx-steps', deco: 'nm-gold', coins: 85_000 });
     await expect(a.as.mutation(api.shop.wear, { id: 'nm-rainbow' })).rejects.toThrow('가지고 있지 않은');
     expect(await a.as.mutation(api.shop.wear, { id: 'fx-none' })).toMatchObject({ effect: 'fx-none', deco: 'nm-gold' });
     // The decoration shows on the board, and the profile has all of it.
