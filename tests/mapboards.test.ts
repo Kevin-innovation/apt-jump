@@ -44,9 +44,19 @@ it('caps new maps a day, badges this week’s most started, and ranks players by
   const list = await t.query(api.maps.list, { order: 'popular', paginationOpts: { numItems: 10, cursor: null } });
   expect(list.page.map((m) => [m.title, m.weekStarts])).toEqual([['맵 1', 3], ['맵 2', 2], ['맵 0', 1]]);
   expect([list.bestIds, list.hotIds]).toEqual([[maps[1]], [maps[2], maps[0]]]);
-  // A new week starts the count afresh.
+  // A new week shows last week's until a map is started in it; then it counts afresh.
   vi.setSystemTime(NOW + 7 * 86_400_000);
-  expect((await t.query(api.maps.list, { order: 'popular', paginationOpts: { numItems: 10, cursor: null } })).page).toEqual([]);
+  const popular = async () => (await t.query(api.maps.list, { order: 'popular', paginationOpts: { numItems: 10, cursor: null } })).page.map((m) => m.title);
+  expect(await popular()).toEqual(['맵 1', '맵 2', '맵 0']);
+  await t.withIdentity({ subject: b }).mutation(api.maptimes.start, { mapId: maps[0]!, version: SIM_VERSION });
+  expect(await popular()).toEqual(['맵 0']);
+  // The maker's own starts don't count.
+  await t.withIdentity({ subject: a }).mutation(api.maptimes.start, { mapId: maps[2]!, version: SIM_VERSION });
+  expect(await popular()).toEqual(['맵 0']);
+  // Search by name or maker, and by difficulty.
+  expect((await t.query(api.maps.find, { text: '맵 1' })).page.map((m) => m.title)).toEqual(['맵 1']);
+  expect((await t.query(api.maps.find, { text: '에이' })).page).toHaveLength(3);
+  expect((await t.query(api.maps.find, { text: '', tier: 'brutal' })).page).toEqual([]);
 
   const board = await t.withIdentity({ subject: a }).query(api.maps.leaders, {});
   expect(board.top.map((r) => [r.rank, r.nickname, r.firsts, r.mine])).toEqual([[1, '비이', 2, false], [2, '에이', 1, true]]);

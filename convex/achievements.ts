@@ -6,7 +6,7 @@ import {
 } from '../src/achievements';
 import { credit } from './shop';
 import type { Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requirePlayer } from './users';
 
 /** Only the replay verifier supplies these numbers; clamp junk rather than trusting it. */
@@ -59,16 +59,49 @@ export async function awardVerified(ctx: MutationCtx, userId: Id<'users'>, stats
     await bump(ctx, PARTICIPANTS_KEY, 1);
   }
 
+  await awardMissing(ctx, userId, totalsOf(value));
+}
+
+/** Gives every goal the totals reach that the player doesn't have yet. Returns how many. */
+async function awardMissing(ctx: MutationCtx, userId: Id<'users'>, totals: AchievementTotals): Promise<number> {
   const have = new Set(await unlocksOf(ctx, userId));
-  const totals = totalsOf(value);
+  let n = 0;
   for (const a of ACHIEVEMENTS) {
     if (have.has(a.id) || achievementValue(a, totals) < a.goal) continue;
-    // Earned now: paid its coins at once.
-    await ctx.db.insert('achievementUnlocks', { userId, achievementId: a.id, paid: true });
-    await credit(ctx, userId, achievementReward(a.id));
-    await bump(ctx, countKey(a.id), 1);
+    await give(ctx, userId, a.id);
+    n++;
   }
+  return n;
 }
+
+/** Records one earned achievement, paying its coins at once. */
+async function give(ctx: MutationCtx, userId: Id<'users'>, achievementId: string): Promise<void> {
+  await ctx.db.insert('achievementUnlocks', { userId, achievementId, paid: true });
+  await credit(ctx, userId, achievementReward(achievementId));
+  await bump(ctx, countKey(achievementId), 1);
+}
+
+/** Gives an honour (an achievement no run reaches), once. Only the week's payout calls it. Whether it was new. */
+export async function grant(ctx: MutationCtx, userId: Id<'users'>, achievementId: string): Promise<boolean> {
+  const had = await ctx.db.query('achievementUnlocks').withIndex('by_user_achievement', (q) => q.eq('userId', userId).eq('achievementId', achievementId)).first();
+  if (had) return false;
+  await give(ctx, userId, achievementId);
+  return true;
+}
+
+/**
+ * Gives every player the goals their stored totals already reach: goals added since their last run are theirs now,
+ * not at their next run. Run once by the operator after a release that adds goals; running it again gives nothing.
+ */
+export const regrant = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    let n = 0;
+    for await (const row of ctx.db.query('achievementProgress')) n += await awardMissing(ctx, row.userId, totalsOf(row));
+    return n;
+  },
+});
 
 const entry = v.object({
   id: v.string(), name: v.string(), description: v.string(), unlocked: v.boolean(),

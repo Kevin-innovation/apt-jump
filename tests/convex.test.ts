@@ -11,6 +11,7 @@ import { achievementReward, WELCOME_COINS } from '../src/achievements';
 import { costumeById } from '../src/shop';
 import { dailyMissions, dayKey, streakReward } from '../src/daily';
 import { STEP } from '../src/physics';
+import { share } from './share';
 
 // Real sign-in is in auth.test.ts. Here the caller's identity names the user row directly, without password
 // hashing for every player; everything after that is the real code.
@@ -60,7 +61,7 @@ describe('accounts', () => {
     expect(await t.query(api.ranking.board, { week: '2026-11-23' })).toEqual({ top: [], mine: null });
     await expect(t.mutation(api.ranking.start, { version: SIM_VERSION })).rejects.toThrow('로그인');
     await expect(t.mutation(api.users.setNickname, { nickname: '손님입니다' })).rejects.toThrow('로그인');
-    await expect(t.mutation(api.maps.publish, { json: serializeMap(PRACTICE) })).rejects.toThrow('로그인');
+    await expect(t.mutation(api.maps.shareStart, { json: serializeMap(PRACTICE), version: SIM_VERSION })).rejects.toThrow('로그인');
   });
 });
 
@@ -295,45 +296,54 @@ describe('shared maps', () => {
   const page = { numItems: 10, cursor: null };
   it('are published by players and read by anyone', async () => {
     const { t, a } = await setup();
-    const id = await a.as.mutation(api.maps.publish, { json: serializeMap(PRACTICE) });
+    const id = await share(a.as, PRACTICE);
     const list = await t.query(api.maps.list, { paginationOpts: page, order: 'new' });
-    expect(list.page).toEqual([{ id, title: '연습 옥상', segments: PRACTICE.segments.length, updatedAt: expect.closeTo(NOW, -2), createdAt: expect.any(Number), mine: false, author: '에이', best: null, bestBy: null, bestTied: 0 }]);
+    expect(list.page).toEqual([expect.objectContaining({ id, title: '연습 옥상', segments: PRACTICE.segments.length, mine: false, author: '에이', best: null, bestBy: null, bestTied: 0, likes: 0 })]);
     expect(JSON.parse((await t.query(api.maps.get, { id }))!)).toEqual(PRACTICE);
     expect((await a.as.query(api.maps.list, { paginationOpts: page, order: 'new' })).page[0]!.mine).toBe(true);
   });
   it('can be changed or removed only by their owner', async () => {
     const { t, a, b } = await setup();
-    const id = await a.as.mutation(api.maps.publish, { json: serializeMap(PRACTICE) });
-    const json = serializeMap({ ...PRACTICE, title: '바꾼 이름' });
-    vi.setSystemTime(NOW + 10_000);
-    await expect(b.as.mutation(api.maps.update, { id, json })).rejects.toThrow('내가 올린');
+    const id = await share(a.as, PRACTICE);
+    const changed = { ...PRACTICE, title: '바꾼 이름', pace: { ...PRACTICE.pace, base: PRACTICE.pace.base + 1 } };
+    vi.setSystemTime(Date.now() + 10_000);
+    await expect(b.as.mutation(api.maps.shareStart, { json: serializeMap(changed), mapId: id, version: SIM_VERSION })).rejects.toThrow('내가 올린');
     await expect(b.as.mutation(api.maps.remove, { id })).rejects.toThrow('내가 올린');
     await expect(t.mutation(api.maps.remove, { id })).rejects.toThrow('로그인');
-    await a.as.mutation(api.maps.update, { id, json });
+    expect(await share(a.as, changed, id)).toBe(id);
     expect(JSON.parse((await t.query(api.maps.get, { id }))!).title).toBe('바꾼 이름');
+    // Liked and reported by another player; the maker can do neither.
+    expect(await b.as.mutation(api.maps.like, { id })).toEqual({ liked: true, likes: 1 });
+    await expect(a.as.mutation(api.maps.like, { id })).rejects.toThrow('내가 올린');
+    await b.as.mutation(api.maps.report, { id });
+    await b.as.mutation(api.maps.report, { id });
+    expect(await b.as.query(api.maps.social, { id })).toEqual({ likes: 1, liked: true, reported: true, mine: false });
+    expect((await t.run((ctx) => ctx.db.get(id)))!.reports).toBe(1);
     await a.as.mutation(api.maps.remove, { id });
     expect(await t.query(api.maps.get, { id })).toBeNull();
-    // Only the content that was replaced stays, for the times made on it.
+    // Only the content that was replaced stays, for the times made on it; likes and reports go with the map.
     expect(await t.run((ctx) => ctx.db.query('mapBodies').collect())).toHaveLength(1);
+    expect(await t.run(async (ctx) => [...await ctx.db.query('mapLikes').collect(), ...await ctx.db.query('mapReports').collect()])).toEqual([]);
   });
   it('must be valid, playable and small', async () => {
     const { a } = await setup();
     const broken = structuredClone(PRACTICE);
     broken.segments.at(-1)!.road = true;
     for (const json of ['{', '[]', serializeMap(broken), ' '.repeat(70_000), serializeMap({ ...PRACTICE, title: '' })])
-      await expect(a.as.mutation(api.maps.publish, { json })).rejects.toThrow();
-    const id = await a.as.mutation(api.maps.publish, { json: JSON.stringify({ ...PRACTICE, extra: '<script>' }) });
-    expect(await a.as.query(api.maps.get, { id })).not.toContain('script');
+      await expect(a.as.mutation(api.maps.shareStart, { json, version: SIM_VERSION })).rejects.toThrow();
+    const { json } = await a.as.mutation(api.maps.shareStart, { json: JSON.stringify({ ...PRACTICE, extra: '<script>' }), version: SIM_VERSION });
+    expect(json).not.toContain('script');
   });
   it('come in small pages, in either order, up to a limit per player', async () => {
     const { t, a } = await setup();
-    let now = NOW;
-    for (let i = 0; i < 20; i++) {
-      vi.setSystemTime((now += 10_000));
-      await a.as.mutation(api.maps.publish, { json: serializeMap({ ...PRACTICE, title: `맵 ${i}` }) });
-    }
-    vi.setSystemTime((now += 10_000));
-    await expect(a.as.mutation(api.maps.publish, { json: serializeMap(PRACTICE) })).rejects.toThrow('20개까지');
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 20; i++) {
+        const bodyId = await ctx.db.insert('mapBodies', { json: serializeMap({ ...PRACTICE, title: `맵 ${i}` }) });
+        await ctx.db.insert('maps', { ownerId: a.id, title: `맵 ${i}`, segments: 1, bodyId, updatedAt: NOW + i * 10_000 });
+      }
+    });
+    vi.setSystemTime(NOW + 300_000);
+    await expect(a.as.mutation(api.maps.shareStart, { json: serializeMap(PRACTICE), version: SIM_VERSION })).rejects.toThrow('20개까지');
     const huge = await t.query(api.maps.list, { paginationOpts: { numItems: 9999, cursor: null }, order: 'new' });
     expect(huge.page.length).toBeLessThanOrEqual(20);
     const first = await t.query(api.maps.list, { paginationOpts: { numItems: 5, cursor: null }, order: 'new' });
@@ -420,16 +430,25 @@ describe('weekly rewards', () => {
       const day = runs === 5 ? '2026-11-18' : '2026-11-17';
       await t.run((ctx) => ctx.db.insert('dailyProgress', { userId, day, runs, distance: 0, perfects: 0, stomps: 0, slides: 0, coins: 0, bestScore: 0, paid: [] }));
     }
+    // c's map was the week's most started, and b holds its first place.
+    await t.run(async (ctx) => {
+      const bodyId = await ctx.db.insert('mapBodies', { json: serializeMap(PRACTICE) });
+      const mapId = await ctx.db.insert('maps', { ownerId: c.id, title: '씨 맵', segments: 1, bodyId, updatedAt: NOW, holderId: b.id });
+      await ctx.db.insert('mapWeeks', { week, mapId, starts: 5 });
+    });
     const coins = async (p: typeof a) => (await p.as.query(api.shop.mine, {}))!.coins;
     const before = await Promise.all([a, b, c, d].map(coins));
     await t.mutation(internal.rewards.payLastWeek, { week });
     await t.mutation(internal.rewards.payLastWeek, { week }); // a second run pays nothing more
     await expect(t.mutation(internal.rewards.payLastWeek, { week: '2026-11-23' })).rejects.toThrow(); // under way
     const after = await Promise.all([a, b, c, d].map(coins));
-    expect(after.map((x, i) => x - before[i]!)).toEqual([5000, 3000, 3000, 300]);
-    expect(await b.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 3000 }]);
+    // An honour pays its achievement's coins on top: a won the week, c made its most started map, b holds most firsts.
+    const honor = achievementReward('honor-champion');
+    expect(after.map((x, i) => x - before[i]!)).toEqual([5000 + honor, 3000 + honor, 3000 + 3000 + honor, 300]);
+    expect(await b.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 3000, maker: null, honors: ['honor-conqueror'] }]);
+    expect(await c.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: 2, steady: false, coins: 6000, maker: 1, honors: ['honor-maker'] }]);
     await b.as.mutation(api.rewards.markSeen, {});
     expect(await b.as.query(api.rewards.unseen, {})).toEqual([]);
-    expect(await d.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: null, steady: true, coins: 300 }]);
+    expect(await d.as.query(api.rewards.unseen, {})).toEqual([{ week, rank: null, steady: true, coins: 300, maker: null, honors: [] }]);
   });
 });

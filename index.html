@@ -127,9 +127,19 @@
       <div class="map-acts">
         <button type="button" data-act="ranking-maps" data-tab="shared">유저맵 순위</button>
         <button type="button" id="shared-order" hidden></button>
+        <span id="share-left" class="share-left" data-tab="mine" hidden></span>
         <button type="button" data-act="import" data-tab="mine">파일 불러오기</button>
       </div>
     </div>
+    <form id="map-find" class="map-find" role="search" aria-label="맵 찾기" hidden>
+      <input id="map-find-text" type="search" maxlength="40" placeholder="맵 이름이나 제작자" autocomplete="off" aria-label="맵 이름이나 제작자" />
+      <select id="map-find-tier" aria-label="난이도">
+        <option value="">모든 난이도</option><option value="easy">쉬움</option><option value="mid">보통</option>
+        <option value="hard">어려움</option><option value="brutal">극악</option><option value="new">측정 중</option>
+      </select>
+      <button type="submit">찾기</button>
+      <button type="button" id="map-find-clear" hidden>지우기</button>
+    </form>
     <input type="file" id="map-file" accept=".json,application/json" hidden />
     <p id="maps-msg" class="warn" role="status"></p>
     <div id="shared-list" class="cards page-list" style="--slots: 4"></div>
@@ -178,6 +188,10 @@
       <button type="button" id="mt-older" aria-label="더 이전 버전">▶</button>
     </div>
     <p id="mt-title" class="cy"></p>
+    <div id="mt-social" class="mt-social" hidden>
+      <button type="button" id="mt-like" aria-pressed="false">♡ 좋아요</button>
+      <button type="button" id="mt-report">신고</button>
+    </div>
     <p id="mt-mine" class="ye"></p>
     <div id="mt-list" class="page-list"></div>
     <nav id="mt-pager"></nav>
@@ -264,6 +278,7 @@
       <section class="admin-panel admin-feed" aria-label="최근 활동">
         <div><h3>최근 플레이</h3><ol id="admin-recent" class="admin-feedlist"></ol></div>
         <div><h3>관리 기록</h3><ol id="admin-logs" class="admin-feedlist"></ol></div>
+        <div><h3>신고된 맵</h3><ol id="admin-reports" class="admin-feedlist"></ol></div>
       </section>
     </div>
     <aside id="admin-detail" class="admin-detail" hidden aria-labelledby="admin-detail-name">

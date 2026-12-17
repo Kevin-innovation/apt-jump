@@ -60,7 +60,7 @@ function dayChart(days: readonly AdminDay[], value: (d: AdminDay) => number, uni
   });
   return svg;
 }
-const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수' };
+const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수', removeMap: '맵 내리기' };
 const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 
 /**
@@ -150,7 +150,7 @@ export class AdminScreen {
     this.search = '';
     ($('admin-q') as HTMLInputElement).value = '';
     this.list = [];
-    for (const id of ['admin-stats', 'admin-members', 'admin-logs', 'admin-recent', 'admin-chart-plays', 'admin-chart-players', 'admin-chart-signups', 'admin-detail-name', 'admin-detail-info', 'admin-confirm-who']) $(id).replaceChildren();
+    for (const id of ['admin-stats', 'admin-members', 'admin-logs', 'admin-reports', 'admin-recent', 'admin-chart-plays', 'admin-chart-players', 'admin-chart-signups', 'admin-detail-name', 'admin-detail-info', 'admin-confirm-who']) $(id).replaceChildren();
   }
 
   async open(): Promise<void> {
@@ -186,7 +186,32 @@ export class AdminScreen {
       this.say(errorText(e));
       return;
     }
-    await Promise.all([this.members(), this.logs()]);
+    await Promise.all([this.members(), this.logs(), this.reports()]);
+  }
+
+  /** Maps players reported, each with a button that takes it down (pressed twice). */
+  private async reports(): Promise<void> {
+    const online = this.online(), box = $('admin-reports');
+    if (!online) return;
+    const ticket = this.ticket;
+    try {
+      const list = await online.admin.reportedMaps();
+      if (ticket !== this.ticket) return;
+      box.replaceChildren(...list.map((m) => {
+        const li = el('li', '');
+        const down = el('button', 'small', '내리기') as HTMLButtonElement;
+        down.type = 'button';
+        down.addEventListener('click', () => {
+          if (!down.dataset.sure) { down.dataset.sure = '1'; down.textContent = '정말 내리기'; return; }
+          down.disabled = true;
+          online.admin.removeMap(m.id).then(() => { this.say(`「${m.title}」을 내렸어요.`); return Promise.all([this.reports(), this.logs()]); }, (e) => { down.disabled = false; this.say(errorText(e)); });
+        });
+        li.append(el('span', '', `${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)} · ♥ ${num(m.likes)}`), down);
+        li.title = when(m.createdAt);
+        return li;
+      }));
+      if (!list.length) box.append(el('li', 'admin-muted', '신고된 맵이 없어요.'));
+    } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
   }
 
   /** Everyone (or who the search finds), loaded once; sorted and paged here. */
@@ -258,7 +283,8 @@ export class AdminScreen {
       box.replaceChildren(...r.page.map((l) => {
         // Coins moved, or the costume taken back and what was refunded.
         const what = l.action === 'coins' && l.amount !== undefined ? ` ${l.amount > 0 ? '+' : ''}${num(l.amount)}`
-          : l.action === 'revokeCostume' ? ` ${costumeById(l.note).name}${l.amount ? ` (환불 ${num(l.amount)})` : ''}` : '';
+          : l.action === 'revokeCostume' ? ` ${costumeById(l.note).name}${l.amount ? ` (환불 ${num(l.amount)})` : ''}`
+          : l.action === 'removeMap' ? ` 「${l.note ?? ''}」` : '';
         const li = el('li', '');
         li.append(el('span', '', `${ACTIONS[l.action] ?? l.action}${what} · ${l.target}`), el('small', '', `${ago(l.at)}${l.sessions ? ` · 세션 ${l.sessions}개 종료` : ''}`));
         li.title = when(l.at);

@@ -1,7 +1,9 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { paginationOptsValidator } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
+import { achievementById, titleById } from '../src/achievements';
 import { dayKey } from '../src/daily';
+import { mapTier, type MapTier } from '../src/maptier';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
 import { cleanTitle, LIMITS, parseMap, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
@@ -21,6 +23,8 @@ const POPULAR = 4;
 /** The most maps read for the user-map ranking. */
 const LEADER_MAPS = 1000;
 const LEADERS = 50;
+/** The most maps one search answers with. */
+const FOUND = 40;
 const MIN_UPDATE_GAP = 3000;
 const RUN_LIFE = 2 * 3_600_000;
 /** Clock and network slack when comparing a run's length with the time it took. */
@@ -178,10 +182,11 @@ export const shareSettle = internalMutation({
       // A name given while this run was under way is newer than the one in it.
       const title = (target.renamedAt ?? 0) > run.startedAt ? target.title : map.title;
       mapId = target._id;
-      await ctx.db.patch(mapId, { title, segments: map.segments.length, bodyId, updatedAt: now, ...(bodyId === target.bodyId ? {} : { contentUpdatedAt: now }) });
+      // A new content has no times yet, so nobody holds its first place.
+      await ctx.db.patch(mapId, { title, segments: map.segments.length, bodyId, updatedAt: now, ...(bodyId === target.bodyId ? {} : { contentUpdatedAt: now, holderId: null }) });
     } else {
       const bodyId = await ctx.db.insert('mapBodies', { json });
-      mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0 });
+      mapId = await ctx.db.insert('maps', { ownerId: userId, title: map.title, segments: map.segments.length, bodyId, updatedAt: now, plays: 0, rateAttempts: 0, rateCompletions: 0, holderId: null, likes: 0 });
       await ctx.db.patch(userId, { mapDay: dayKey(now), mapsToday: (await sharedToday(ctx, userId, now)) + 1 });
     }
     const timeMs = timeOf(steps);
@@ -222,20 +227,85 @@ export const rename = mutation({
   },
 });
 
+/** Takes a shared map down: it, its content, this week's count, its likes and reports. Times on it stay stored. */
+export async function takeDown(ctx: MutationCtx, m: Doc<'maps'>): Promise<void> {
+  const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
+  if (week) await ctx.db.delete(week._id);
+  for (const table of ['mapLikes', 'mapReports'] as const)
+    for (const r of await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(1000)) await ctx.db.delete(r._id);
+  await ctx.db.delete(m.bodyId);
+  await ctx.db.delete(m._id);
+}
+
 export const remove = mutation({
   args: { id: v.id('maps') },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const m = await own(ctx, args.id);
-    const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
-    if (week) await ctx.db.delete(week._id);
-    await ctx.db.delete(m.bodyId);
-    await ctx.db.delete(args.id);
+    await takeDown(ctx, await own(ctx, args.id));
     return null;
   },
 });
 
-/** Titles and authors only, newest, oldest or most completed first, a small page at a time. Open to guests. */
+/** A map someone else shared, for a signed-in player to like or report. */
+async function others(ctx: MutationCtx, id: Id<'maps'>): Promise<{ userId: Id<'users'>; map: Doc<'maps'> }> {
+  const userId = await requirePlayer(ctx);
+  const map = await ctx.db.get(id);
+  if (!map) throw new ConvexError('내려간 맵입니다.');
+  if (map.ownerId === userId) throw new ConvexError('내가 올린 맵이에요.');
+  return { userId, map };
+}
+
+/** Likes a map, or takes the like back. Returns whether it is liked now and how many like it. */
+export const like = mutation({
+  args: { id: v.id('maps') },
+  returns: v.object({ liked: v.boolean(), likes: v.number() }),
+  handler: async (ctx, { id }) => {
+    const { userId, map } = await others(ctx, id);
+    const row = await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', userId)).unique();
+    const likes = Math.max(0, (map.likes ?? 0) + (row ? -1 : 1));
+    if (row) await ctx.db.delete(row._id); else await ctx.db.insert('mapLikes', { mapId: id, userId });
+    await ctx.db.patch(id, { likes });
+    return { liked: !row, likes };
+  },
+});
+
+/** Reports a map to the admin, once per player. */
+export const report = mutation({
+  args: { id: v.id('maps') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const { userId, map } = await others(ctx, id);
+    if (await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', userId)).unique()) return null;
+    await ctx.db.insert('mapReports', { mapId: id, userId });
+    await ctx.db.patch(id, { reports: (map.reports ?? 0) + 1 });
+    return null;
+  },
+});
+
+/** What the map's own screen shows besides its times: its likes and what the player has done about it. Open to guests. */
+export const social = query({
+  args: { id: v.id('maps') },
+  returns: v.union(v.null(), v.object({ likes: v.number(), liked: v.boolean(), reported: v.boolean(), mine: v.boolean() })),
+  handler: async (ctx, { id }) => {
+    const map = await ctx.db.get(id);
+    if (!map) return null;
+    const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
+    const row = async (table: 'mapLikes' | 'mapReports') => !!me && !!(await ctx.db.query(table).withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', me)).unique());
+    return { likes: map.likes ?? 0, liked: await row('mapLikes'), reported: await row('mapReports'), mine: map.ownerId === me };
+  },
+});
+
+/** New maps the signed-in player may still share today. */
+export const shareQuota = query({
+  args: {},
+  returns: v.union(v.null(), v.object({ left: v.number(), max: v.number() })),
+  handler: async (ctx) => {
+    const me = (await getAuthUserId(ctx)) as Id<'users'> | null;
+    if (!me) return null;
+    return { left: Math.max(0, MAPS_PER_DAY - (await sharedToday(ctx, me, Date.now()))), max: MAPS_PER_DAY };
+  },
+});
+
 /** A map's best time and who holds it: the first to reach it, and how many share it. */
 async function fastest(ctx: QueryCtx, map: Doc<'maps'>): Promise<{ best: number | null; bestBy: string | null; bestTied: number; holder: Id<'users'> | null }> {
   const bodyId = map.bodyId;
@@ -252,12 +322,52 @@ async function fastest(ctx: QueryCtx, map: Doc<'maps'>): Promise<{ best: number 
   return { best, bestBy: (await ctx.db.get(first.userId))?.nickname ?? '(탈퇴)', bestTied: tied.length, holder: first.userId };
 }
 
+/** Who holds first place on a map: kept on the map as times come in, worked out here for one not done yet. */
+async function holderOf(ctx: QueryCtx, map: Doc<'maps'>): Promise<Id<'users'> | null> {
+  return map.holderId !== undefined ? map.holderId : (await fastest(ctx, map)).holder;
+}
+/** Works out a map's first place again and keeps it: after a new time, or a new content. */
+export async function refreshHolder(ctx: MutationCtx, mapId: Id<'maps'>): Promise<void> {
+  const map = await ctx.db.get(mapId);
+  if (map) await ctx.db.patch(mapId, { holderId: (await fastest(ctx, map)).holder });
+}
+/** Keeps the first place of every map that has none kept yet. Run once by the operator; again does nothing. */
+export const backfillHolders = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    let n = 0;
+    for (const m of await ctx.db.query('maps').take(LEADER_MAPS)) if (m.holderId === undefined) { await refreshHolder(ctx, m._id); n++; }
+    return n;
+  },
+});
+
+/** Players by how many maps they hold first place on, most first; equal counts share a rank. */
+export async function mapFirsts(ctx: QueryCtx): Promise<{ maps: number; ranked: { userId: Id<'users'>; firsts: number; rank: number }[] }> {
+  const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
+  const counts = new Map<Id<'users'>, number>();
+  for (const m of maps) {
+    const holder = await holderOf(ctx, m);
+    if (holder) counts.set(holder, (counts.get(holder) ?? 0) + 1);
+  }
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]);
+  return { maps: maps.length, ranked: sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 })) };
+}
+
+/** The week 인기 goes by: this one, or last week's while nobody has started a map yet this week (early Monday). */
+async function popularWeek(ctx: QueryCtx): Promise<string> {
+  const now = weekKey(Date.now());
+  if (await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', now)).first()) return now;
+  return weekKey(Date.now() - 7 * 86_400_000);
+}
+
 /**
  * The badges, by this week's starts: of the most started few, BEST! for every one at the highest count and HOT for the
  * rest. A map nobody started this week earns neither, so the leaders change as the week goes and start over on Monday.
  */
 async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotIds: Id<'maps'>[] }> {
-  const rows = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', weekKey(Date.now()))).order('desc').take(POPULAR);
+  const week = await popularWeek(ctx);
+  const rows = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week)).order('desc').take(POPULAR);
   const most = rows[0]?.starts ?? 0;
   return { bestIds: rows.filter((r) => r.starts === most).map((r) => r.mapId), hotIds: rows.filter((r) => r.starts < most).map((r) => r.mapId) };
 }
@@ -270,7 +380,7 @@ async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,
     ...(m.contentUpdatedAt === undefined ? {} : { contentUpdatedAt: m.contentUpdatedAt }),
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
-    weekStarts: week?.starts ?? 0,
+    weekStarts: week?.starts ?? 0, likes: m.likes ?? 0,
     ...record,
   };
 }
@@ -290,17 +400,19 @@ export const cards = query({
 });
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator, order: v.union(v.literal('new'), v.literal('old'), v.literal('popular')) },
+  args: { paginationOpts: paginationOptsValidator, order: v.union(v.literal('new'), v.literal('old'), v.literal('popular'), v.literal('liked')) },
   handler: async (ctx, args) => {
     const me = await getAuthUserId(ctx);
     const opts = { ...args.paginationOpts, numItems: Math.max(1, Math.min(PAGE, Math.floor(args.paginationOpts.numItems) || PAGE)) };
     let r: { page: Doc<'maps'>[]; isDone: boolean; continueCursor: string };
     if (args.order === 'popular') {
-      // Popular: this week's most started first. Only maps started this week are on it; one taken down is skipped.
-      const w = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', weekKey(Date.now()))).order('desc').paginate(opts);
+      // Popular: this week's most started first (last week's until this one has any). One taken down is skipped.
+      const week = await popularWeek(ctx);
+      const w = await ctx.db.query('mapWeeks').withIndex('by_week_starts', (q) => q.eq('week', week)).order('desc').paginate(opts);
       const maps = await Promise.all(w.page.map((row) => ctx.db.get(row.mapId)));
       r = { ...w, page: maps.filter((m) => m !== null) };
-    } else r = await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
+    } else if (args.order === 'liked') r = await ctx.db.query('maps').withIndex('by_likes').order('desc').paginate(opts);
+    else r = await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
     const page = await Promise.all(r.page.map((m) => listed(ctx, m, me)));
     // Judged over all maps, not this page: a page is only the latest changed.
     return { page, isDone: r.isDone, continueCursor: r.continueCursor, ...(await mostStarted(ctx)) };
@@ -315,25 +427,42 @@ export const leaders = query({
   args: {},
   returns: v.object({
     maps: v.number(),
-    top: v.array(v.object({ rank: v.number(), nickname: v.string(), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
+    top: v.array(v.object({ rank: v.number(), nickname: v.string(), title: v.union(v.string(), v.null()), badge: v.union(v.string(), v.null()), costume: v.optional(v.string()), firsts: v.number(), mine: v.boolean() })),
     mine: v.union(v.null(), v.object({ rank: v.number(), firsts: v.number() })),
   }),
   handler: async (ctx) => {
     const me = await getAuthUserId(ctx);
-    const maps = await ctx.db.query('maps').order('desc').take(LEADER_MAPS);
-    const counts = new Map<Id<'users'>, number>();
-    for (const m of maps) {
-      const { holder } = await fastest(ctx, m);
-      if (holder) counts.set(holder, (counts.get(holder) ?? 0) + 1);
-    }
-    const sorted = [...counts].sort((a, b) => b[1] - a[1]);
-    const ranked = sorted.map(([userId, firsts]) => ({ userId, firsts, rank: sorted.findIndex(([, n]) => n === firsts) + 1 }));
+    const { maps, ranked } = await mapFirsts(ctx);
     const top = await Promise.all(ranked.slice(0, LEADERS).map(async (r) => {
       const u = await ctx.db.get(r.userId);
-      return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
+      return { rank: r.rank, nickname: u?.nickname ?? '(탈퇴)', title: titleById(u?.equippedTitle)?.name ?? null, badge: achievementById(u?.badge)?.id ?? null, ...(u?.costume ? { costume: u.costume } : {}), firsts: r.firsts, mine: r.userId === me };
     }));
     const own = ranked.find((r) => r.userId === me);
-    return { maps: maps.length, top, mine: own ? { rank: own.rank, firsts: own.firsts } : null };
+    return { maps, top, mine: own ? { rank: own.rank, firsts: own.firsts } : null };
+  },
+});
+
+/**
+ * Maps whose name or maker has the text in it, and (if given) of one difficulty, newest first. Open to guests.
+ */
+export const find = query({
+  args: { text: v.string(), tier: v.optional(v.union(v.literal('new'), v.literal('easy'), v.literal('mid'), v.literal('hard'), v.literal('brutal'))) },
+  handler: async (ctx, args) => {
+    const me = await getAuthUserId(ctx);
+    const text = args.text.slice(0, 40).trim().toLowerCase();
+    const tier: MapTier | undefined = args.tier;
+    const makers = new Map<Id<'users'>, string>();
+    const found: Doc<'maps'>[] = [];
+    for (const m of await ctx.db.query('maps').withIndex('by_updated').order('desc').take(LEADER_MAPS)) {
+      if (tier && mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0) !== tier) continue;
+      if (text) {
+        if (!makers.has(m.ownerId)) makers.set(m.ownerId, ((await ctx.db.get(m.ownerId))?.nickname ?? '').toLowerCase());
+        if (!m.title.toLowerCase().includes(text) && !makers.get(m.ownerId)!.includes(text)) continue;
+      }
+      found.push(m);
+      if (found.length >= FOUND) break;
+    }
+    return { page: await Promise.all(found.map((m) => listed(ctx, m, me))), ...(await mostStarted(ctx)) };
   },
 });
 

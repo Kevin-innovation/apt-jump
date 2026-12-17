@@ -23,6 +23,8 @@ import { SEGMENT } from './world';
 import { STEP, type JumpInput } from './physics';
 import { Renderer } from './render';
 import { SaveFile } from './storage';
+import { MAKER_COINS, PLACE_COINS, STEADY_COINS } from './rewards';
+import { HONORS } from './achievements';
 import { UI, type Act, type ScreenName } from './ui';
 
 export type Phase = 'title' | 'playing' | 'countdown' | 'paused' | 'dying' | 'result' | 'editor' | 'issuing';
@@ -121,8 +123,10 @@ async function showRewards(): Promise<void> {
   if (!list.length) return;
   const n = (v: number) => v.toLocaleString('ko-KR');
   document.getElementById('week-reward-text')!.textContent = list.map((r) => [
-    r.rank ? `${r.rank}위 +${n(r.coins - (r.steady ? 300 : 0))}코인` : '',
-    r.steady ? '꾸준히 달린 보상 +300코인' : '',
+    r.rank ? `${r.rank}위 +${n(PLACE_COINS[r.rank - 1] ?? 0)}코인` : '',
+    r.steady ? `꾸준히 달린 보상 +${n(STEADY_COINS)}코인` : '',
+    r.maker ? `내 맵 인기 ${r.maker}위 +${n(MAKER_COINS[r.maker - 1] ?? 0)}코인` : '',
+    ...(r.honors ?? []).map((h) => `칭호 「${HONORS.find(([id]) => id === h)?.[3] ?? h}」 획득`),
   ].filter(Boolean).join(' · ')).join(' / ');
   const box = document.getElementById('week-reward')!;
   box.hidden = false;

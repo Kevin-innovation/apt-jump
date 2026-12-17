@@ -33,9 +33,9 @@ type CatalogTitle = AchievementCatalog['titles'][number];
 type AchievementFilter = 'all' | 'locked' | 'unlocked';
 type AchievementTab = 'achievements' | 'titles';
 /** The category row has this many slots on either tab, so its buttons never change size or place. */
-const CATEGORY_SLOTS = 8;
+const CATEGORY_SLOTS = 9;
 const STAT_NAMES: Record<AchievementStat, string> = {
-  runs: '달리기', score: '점수', distance: '거리', slides: '슬라이드', stomps: '밟기', maxCombo: '콤보', perfects: '퍼펙트',
+  runs: '달리기', score: '점수', distance: '거리', slides: '슬라이드', stomps: '밟기', maxCombo: '콤보', perfects: '퍼펙트', honor: '명예',
 };
 
 const el = (tag: string, cls = '', text = ''): HTMLElement => {
