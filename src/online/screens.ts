@@ -424,10 +424,10 @@ export class OnlineScreens {
     }
     if (a?.status === 'in' && a.nickname === null) this.say('순위에 보일 닉네임을 정해 주세요.');
     // Only decides whether the button shows: every admin call is checked by the server.
-    const admin = $('admin-open'), asked = ++this.adminTicket;
-    admin.hidden = true;
+    const admin = [$('admin-open'), $('title-admin')], asked = ++this.adminTicket;
+    for (const b of admin) b.hidden = true;
     // A late answer, from before a log-out or another account, changes nothing.
-    if (a?.status === 'in') void this.online?.admin.amI().then((yes) => { if (asked === this.adminTicket) admin.hidden = !yes; }, () => {});
+    if (a?.status === 'in') void this.online?.admin.amI().then((yes) => { if (asked === this.adminTicket) for (const b of admin) b.hidden = !yes; }, () => {});
     if (!$('ranking').hidden) void this.refreshBoard();
     if (!$('maps').hidden) void this.refreshMaps();
   }
