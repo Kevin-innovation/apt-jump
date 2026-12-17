@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.14.2', date: '2026-12-17', title: '모바일 순위 한 줄로',
+    notes: [
+      '휴대폰 순위가 한 사람당 한 줄(순위 · 이름 · 뱃지 · 칭호 · 점수)로 보여요',
+      '칭호 칸은 모두 같은 폭이라 위아래로 줄이 맞아요. 칭호가 없으면 이름이 그 칸까지 써요',
+      '휴대폰 세로 화면에서는 거리를 빼고 점수만 보여요',
+    ],
+  },
+  {
     version: '3.14.1', date: '2026-12-17', title: '모바일 순위 정리',
     notes: [
       '휴대폰 순위에서 칭호가 줄 전체로 길게 늘어나지 않고 이름 길이만큼 작게 보여요',

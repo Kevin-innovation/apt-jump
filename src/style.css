@@ -547,26 +547,28 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
  * From 52em a row is one line, with 11em kept for the title. Narrower, the title has a whole line to itself, so no
  * name or number can take its room: under the name and numbers, or, under 32em, between the name and the numbers.
  */
-@container (max-width: 51.99em) {
-  .rank:not(.time) { grid-template-columns: 2.4em minmax(0, 1fr) 3.8em 5.8em; grid-template-areas: 'rank nick dist score' 'badge title title title'; grid-template-rows: 1.9em 1.9em; column-gap: .4em; row-gap: 2px; padding-inline: .4em; }
-  .rank:not(.time) > .rank-place { grid-area: rank; }
-  .rank:not(.time) > .rank-nick { grid-area: nick; }
-  .rank:not(.time) > .rank-badge { grid-area: badge; }
-  .rank:not(.time) > .rank-title { grid-area: title; }
-  .rank:not(.time) > .rank-distance { grid-area: dist; font-size: .85em; text-align: right; }
-  .rank:not(.time) > .rank-score { grid-area: score; }
-}
 /*
- * A narrow list: two lines, the name and score, then the badge, the title as a small plaque as long as its name
- * (not a bar across the row), and the distance at the right.
+ * A narrower list keeps one line a player: place, name, badge, the title as a small plaque in a column of one width
+ * (so the plaques line up), then the numbers. A long name gives way (ends in …) rather than the title or the score. Under 32em the distance goes.
  */
 @container (max-width: 51.99em) {
-  .rank:not(.time) > .rank-title { justify-self: start; width: auto; min-width: 6em; max-width: 100%; padding: 2px .9em; font-size: .78em; line-height: 1.35; }
+  .rank:not(.time) { grid-template-columns: 2.2em minmax(0, 1fr) 1.4em 8em 3.8em 5.6em; grid-template-areas: 'rank nick badge title dist score'; grid-template-rows: 1.9em; column-gap: .4em; padding-inline: .4em; }
+  .rank:not(.time) > .rank-place { grid-area: rank; }
+  .rank:not(.time) > .rank-nick { grid-area: nick; overflow: hidden; text-overflow: ellipsis; }
+  .rank:not(.time) > .rank-badge { grid-area: badge; }
+  .rank:not(.time) > .rank-title { grid-area: title; box-sizing: border-box; width: 100%; padding: 1px .4em; font-size: .74em; line-height: 1.4; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .rank:not(.time) > .rank-distance { grid-area: dist; font-size: .85em; text-align: right; }
+  .rank:not(.time) > .rank-score { grid-area: score; }
+  /* No title worn: the name takes its room, and a badge moves up to the numbers. */
+  .rank:not(.time):not(:has(> .rank-title.title-fx)) > .rank-nick { grid-column: nick-start / title-end; }
+  .rank:not(.time):not(:has(> .rank-title.title-fx)) > .rank-badge { grid-area: title; justify-self: end; }
+  .rank:not(.time):not(:has(> .rank-title.title-fx)) > .rank-title { display: none; }
 }
 @container (max-width: 31.99em) {
-  .rank:not(.time) { grid-template-columns: 2.4em minmax(0, 1fr) auto; grid-template-areas: 'rank nick score' 'badge title dist'; grid-template-rows: 1.7em 1.75em; }
-  .rank:not(.time) > .rank-nick { font-size: min(1em, calc((100cqi - 10em) / 18)); }
-  .rank:not(.time) > .rank-distance { font-size: .78em; }
+  .rank:not(.time) { grid-template-columns: 1.9em minmax(0, 1fr) 1.3em 7em 5.2em; grid-template-areas: 'rank nick badge title score'; column-gap: .3em; padding-inline: .3em; }
+  .rank:not(.time) > .rank-nick { font-size: .9em; }
+  .rank:not(.time) > .rank-distance { display: none; }
+  .rank:not(.time) > .rank-score { font-size: .9em; }
 }
 /* A narrower list of map times gives every date a second line of its own. The first line keeps tight columns, a fixed
    one for the time so names line up, and every name sized to what is left for 16 full-width letters (this board has
