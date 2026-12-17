@@ -4,7 +4,7 @@ import type { AchievementCatalog } from './achievementview';
 /** A finished week's reward: its place (1–3) if any, and whether it was for running often. */
 export interface Profile {
   nickname: string; costume: string; effect: string; deco: string; title: string | null; badge: string | null;
-  week: { rank: number | null; score: number } | null; hearts: number; firsts: number; /** Maker points (src/maker.ts). */ points: number; achievements: number; mine: boolean;
+  week: { rank: number | null; score: number } | null; hearts: number; firsts: number; /** Maker points (src/maker.ts). */ points: number; /** Stars from first clears of user maps. */ stars: number; achievements: number; mine: boolean;
   runs: number; titles: number; best: { score: number; rank: number | null };
   maps: { id: string; title: string; likes: number; plays: number; clears: number; segments: number }[];
 }

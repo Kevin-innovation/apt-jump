@@ -58,7 +58,12 @@ export class Pager {
       list.append(item);
       // Headings (data-extra) don't count toward the cap.
       const counted = [...list.children].filter((c) => !(c as HTMLElement).dataset.extra).length;
-      if (counted > this.max || (list.children.length > 1 && list.scrollHeight > list.clientHeight + 1)) { starts.push(i); list.replaceChildren(item); }
+      if (counted > this.max || (list.children.length > 1 && list.scrollHeight > list.clientHeight + 1)) {
+        // A heading never ends a page on its own: it goes over with what it heads.
+        const head = this.items[i - 1];
+        if (head?.dataset.extra && i - 1 > starts[starts.length - 1]!) { starts.push(i - 1); list.replaceChildren(head, item); }
+        else { starts.push(i); list.replaceChildren(item); }
+      }
     });
     this.starts = starts;
     let page = 0;

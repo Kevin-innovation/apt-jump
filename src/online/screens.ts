@@ -102,16 +102,18 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   const row = document.createElement('div');
   row.className = 'map-stats';
   row.title = '3.7.1부터 센 값이에요';
-  const parts: [string, string][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
+  const parts: [string, string, string?][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
   if (m.weekStarts) parts.push(['week', `주간 ${num(m.weekStarts)}`]);
-  parts.push(['stars', `★${m.stars ?? 1}`]);
+  // Stars: what a first clear pays, and so how hard the map is (the finishers' vote once three have voted).
+  parts.push(['stars', `보상 ★${m.stars ?? 1}`, `처음 완주하면 별 ${m.stars ?? 1}개를 받아요 (난이도 별점${(m.votes ?? 0) >= 3 ? ` · 완주자 ${m.votes}명 투표` : ' · 완주율로 정함'})`]);
   // Hidden coins: filled for each one the player holds.
   if (m.secrets) parts.push(['secrets', Array.from({ length: m.secrets }, (_, i) => ((m.my?.coins ?? 0) >> i & 1 ? '◆' : '◇')).join('')]);
   if (m.my && m.my.attempts) parts.push(['mine', m.my.best >= 100 ? '완주 ✓' : `내 ${m.my.best}%`]);
-  for (const [cls, text] of parts) {
+  for (const [cls, text, tip] of parts) {
     const s = document.createElement('span');
     s.className = cls;
     s.textContent = text;
+    if (tip) s.title = tip;
     row.append(s);
   }
   const rateEl = document.createElement('span');
