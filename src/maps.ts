@@ -13,11 +13,14 @@ export const LIMITS = {
 } as const;
 /** The narrowest gap that still leaves a column of rising air in it (it stops 4px short of both roofs). */
 export const VENT_MIN_GAP = 2;
-export const ITEM_TYPES = ['coin', 'gold', 'diamond', 'ac', 'tank', 'box', 'bar', 'spike', 'puddle', 'line', 'drone', 'pigeon', 'secret', ...POWER_KINDS] as const;
+export const ITEM_TYPES = ['coin', 'gold', 'diamond', 'ac', 'tank', 'box', 'bar', 'spike', 'puddle', 'line', 'drone', 'pigeon', 'secret',
+  'ring', 'pinkring', 'bluering', 'pad', 'pinkpad', 'slowgate', 'normalgate', 'fastgate', ...POWER_KINDS] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const ITEM_NAMES: Record<ItemType, string> = {
   coin: '동전', gold: '분홍 동전', diamond: '다이아', ac: '실외기', tank: '물탱크', box: '상자', bar: '배관', spike: '가시', puddle: '물웅덩이',
   line: '빨랫줄', drone: '드론', pigeon: '비둘기', secret: '숨은 코인',
+  ring: '노랑 링', pinkring: '분홍 링', bluering: '파랑 링', pad: '노랑 점프대', pinkpad: '분홍 점프대',
+  slowgate: '감속 포털', normalgate: '보통 포털', fastgate: '가속 포털',
   ...POWER_NAMES,
 };
 export const isPower = (t: ItemType): t is PowerKind => (POWER_KINDS as readonly string[]).includes(t);
@@ -29,7 +32,11 @@ export const secretCount = (m: GameMap) => m.segments.reduce((n, s) => n + s.ite
 export const PUDDLE_W = 5;
 export const LINE_W = 5;
 /** These stand on the roof; everything else has a height above it. */
-export const onFloor = (t: ItemType) => t === 'ac' || t === 'tank' || t === 'pigeon' || t === 'box' || t === 'bar' || t === 'spike' || t === 'puddle';
+export const onFloor = (t: ItemType) => t === 'ac' || t === 'tank' || t === 'pigeon' || t === 'box' || t === 'bar' || t === 'spike' || t === 'puddle'
+  || t === 'pad' || t === 'pinkpad' || t === 'slowgate' || t === 'normalgate' || t === 'fastgate';
+const ORB_OF = { ring: 'yellow', pinkring: 'pink', bluering: 'blue' } as const;
+const PAD_OF = { pad: 'yellow', pinkpad: 'pink' } as const;
+const GATE_OF = { slowgate: 'slow', normalgate: 'normal', fastgate: 'fast' } as const;
 
 export interface MapItem { t: ItemType; x: number; y: number }
 /**
@@ -181,6 +188,9 @@ export function buildCourse(m: GameMap): Course {
       else if (it.t === 'drone') r.enemies.push({ id: id++, kind: 'drone', x: ix, y: iy, amp: 8, phase: (it.x % 8) / 8 });
       else if (it.t === 'pigeon') r.enemies.push({ id: id++, kind: 'pigeon', x: ix, y: y - 13, amp: 0, phase: 0 });
       else if (it.t === 'secret') (r.secrets ??= []).push({ x: ix, y: iy, slot: slot++, taken: false });
+      else if (it.t === 'ring' || it.t === 'pinkring' || it.t === 'bluering') (r.orbs ??= []).push({ id: id++, kind: ORB_OF[it.t], x: ix, y: iy });
+      else if (it.t === 'pad' || it.t === 'pinkpad') (r.pads ??= []).push({ id: id++, kind: PAD_OF[it.t], x: ix, y });
+      else if (it.t === 'slowgate' || it.t === 'normalgate' || it.t === 'fastgate') (r.gates ??= []).push({ id: id++, kind: GATE_OF[it.t], x: ix, y });
       else if (isPower(it.t)) r.powers.push({ id: id++, kind: it.t, x: ix, y: iy, taken: false });
       else r.coins.push({ x: ix, y: iy, kind: it.t, taken: false });
     }
@@ -225,7 +235,7 @@ export function testCourse(m: GameMap, at: TestStart, keepPace = false): Course 
   const move = (o: { x: number }) => { o.x -= dx; };
   for (const r of course.city.roofs) {
     move(r);
-    [...r.obstacles, ...r.lines, ...r.coins, ...r.powers, ...r.enemies, ...(r.puddles ?? []), ...(r.spikes ?? []), ...(r.secrets ?? [])].forEach(move);
+    [...r.obstacles, ...r.lines, ...r.coins, ...r.powers, ...r.enemies, ...(r.puddles ?? []), ...(r.spikes ?? []), ...(r.secrets ?? []), ...(r.orbs ?? []), ...(r.pads ?? []), ...(r.gates ?? [])].forEach(move);
     if (r.vent) move(r.vent);
     if (r.road) { move(r.road); r.road.rampStart -= dx; r.road.rampEnd -= dx; }
     if (r.route) { move(r.route); r.route.rampStart -= dx; r.route.rampEnd -= dx; }

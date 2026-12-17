@@ -1,13 +1,13 @@
 import { DASH_POINTS, MAGNET_RANGE, MAGNET_SPEED, MAX_AIR_BONUS, POWER_POINTS, POWER_TIME, RUSH_RANGE, type PowerKind } from './items';
 import { missionAt, type Mission, type Tally } from './missions';
 import {
-  BOOST_SPEED, DEFAULT_PACE, gearAt, gearFactor, jumpReach, MAX_BOOST, newPlayer, paceSpeed, PH, PW, PX_PER_M, roofEnd, STEP, stepPlayer, STUMBLE_FACTOR,
+  BOOST_SPEED, DEFAULT_PACE, GATE_SPEED, gearAt, gearFactor, jumpReach, MAX_BOOST, newPlayer, paceSpeed, PH, PW, PX_PER_M, roofEnd, STEP, stepPlayer, STUMBLE_FACTOR,
   STUMBLE_TIME, timeRate, type JumpInput, type Pace, type PhysEvent, type Player, type SurfaceKind,
 } from './physics';
 import {
   DISTRICT_LENGTH, districtAt, gearMultiplier, GOLDEN_MULT, inGolden, LAP_LENGTH, MAX_GEAR, eventAt, lapEvent as eventOfLap, tierAt, type District, type LapEvent,
 } from './progression';
-import { World, type City, type CoinKind, type SeedSource } from './world';
+import { World, type City, type CoinKind, type Gate, type SeedSource } from './world';
 
 export const COMBO_TIME = 4;
 /** A perfect jump buys a little more time than anything else. */
@@ -46,6 +46,8 @@ export const STOMP_POINTS = { ac: 30, box: 20, pigeon: 50, drone: 60 } as const;
 /** Sliding under or through something; twice that inside a passage. */
 export const SLIDE_POINTS = 30;
 export const BREAKIN_POINTS = 80;
+/** A jump ring caught. */
+export const ORB_POINTS = 30;
 export const BREAKOUT_POINTS = 60;
 /** A gap this large a share of the longest unboosted jump counts as far. */
 export const FAR_RATIO = 0.5;
@@ -60,6 +62,7 @@ export type GameEvent =
   | PhysEvent
   | { type: 'coin'; kind: CoinKind; points: number; x: number; y: number }
   | { type: 'secret'; slot: number; x: number; y: number }
+  | { type: 'orbBonus'; points: number; x: number; y: number }
   | { type: 'perfectBonus'; points: number; x: number; y: number }
   | { type: 'stompBonus'; points: number; x: number; y: number; chain: number }
   | { type: 'slideBonus'; what: 'dodge' | 'smash'; points: number; x: number; y: number }
@@ -154,6 +157,10 @@ export class Game {
     const course = typeof source === 'object' ? source : { city: new World(source), pace: DEFAULT_PACE, startY: 0 };
     this.world = course.city;
     this.player = newPlayer(START_X, course.startY, course.pace);
+    // A course moved for practice keeps the pace of the last portal passed before its start.
+    let gate: Gate | null = null;
+    for (const r of course.city.roofs) for (const g of r.gates ?? []) if (g.x <= START_X + PW / 2 && (!gate || g.x > gate.x)) gate = g;
+    if (gate) { this.player.speedMul = GATE_SPEED[gate.kind]; this.player.vx *= this.player.speedMul; }
     this.world.ensure(0, 1400);
     stepPlayer(this.player, { pressed: false, held: false }, this.world.roofs, () => {});
   }
@@ -471,7 +478,7 @@ export class Game {
       if (this.splashed.has(w.id) || p.x + PW <= w.x || p.x >= w.x + w.w) continue;
       this.splashed.add(w.id);
       p.boost = Math.min(MAX_BOOST, Math.floor(p.boost) + 1);
-      p.vx = Math.max(p.vx, paceSpeed(p.pace, p.x) + p.boost * BOOST_SPEED);
+      p.vx = Math.max(p.vx, paceSpeed(p.pace, p.x) * p.speedMul + p.boost * BOOST_SPEED);
       this.addCombo();
       this.events.push({ type: 'splash', points: this.award(SPLASH_POINTS), x: w.x + w.w / 2, y: r.y });
     }
@@ -500,6 +507,11 @@ export class Game {
         this.slides++;
         this.addCombo();
         this.events.push({ type: 'slideBonus', what: e.type, points: this.award(SLIDE_POINTS * (e.inside ? 2 : 1)), x: e.x, y: e.y });
+        break;
+      case 'orb':
+        // A ring caught in time keeps the combo going, like a stomp.
+        this.addCombo();
+        this.events.push({ type: 'orbBonus', points: this.award(ORB_POINTS), x: e.x, y: e.y });
         break;
       case 'breakin': this.risk('inside', BREAKIN_POINTS); break;
       case 'breakout':

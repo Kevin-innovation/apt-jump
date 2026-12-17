@@ -1,5 +1,5 @@
 import { START_X, type Game, type GameEvent } from './game';
-import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawSecret, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoadSign, drawRoute, drawSpikes, drawScaffold, drawTank, drawWarning, powerColor } from './art';
+import { drawAc, drawBar, drawBox, drawDiamond, drawDrone, drawSecret, drawOrb, drawPad, drawGate, drawFlag, drawPigeon, drawPower, drawQuilt, drawRoad, drawRoadSign, drawRoute, drawSpikes, drawScaffold, drawTank, drawWarning, powerColor } from './art';
 import { GLIDE_FALL, MAGNET_RANGE, POWER_NAMES } from './items';
 import { missionText } from './missions';
 import { BOOST_SPEED, canAirJump, enemyBox, gearFactor, HOLD_MAX, MAX_BOOST, paceSpeed, PX_PER_M, roofEnd, SLIDE_TIME, timeRate } from './physics';
@@ -7,7 +7,7 @@ import { districtAt, eventEnd, GEAR_MAX, LAP_EVENT_NAMES, LAP_LENGTH, type Distr
 import { Rng } from './rng';
 import { makeSprites, tint, type Sprites } from './sprites';
 import { costumeById, effectById, type Effect } from './shop';
-import { ROAD_DEPTH, type Roof } from './world';
+import { GATE_H, ROAD_DEPTH, type Roof } from './world';
 import { roadCars } from './traffic';
 
 type Ctx = CanvasRenderingContext2D;
@@ -722,6 +722,9 @@ export class Renderer {
       case 'coin': if (e.kind === 'diamond') { burst(22, e.x, e.y, ['#6ee8ff', '#fff', '#2fa8e0'], 130); pop(e.x, e.y - 6, `다이아 +${e.points}`, '#8ff4ff'); break; }
         burst(e.kind === 'gold' ? 12 : 6, e.x, e.y, e.kind === 'gold' ? ['#ff7ad9', '#fff'] : ['#ffcf4a', '#fff6c0'], 80); break;
       case 'perfectBonus': pop(e.x, e.y - 6, `퍼펙트 +${e.points}`, '#7dfff0'); break;
+      case 'orb': this.squash = -0.12; burst(16, e.x, e.y, e.kind === 'yellow' ? ['#ffd85a', '#fff'] : e.kind === 'pink' ? ['#ff7ad9', '#fff'] : ['#5ab8ff', '#fff'], 120); break;
+      case 'pad': this.squash = -0.15; burst(12, e.x, e.y, e.kind === 'yellow' ? ['#ffd85a', '#fff'] : ['#ff7ad9', '#fff'], 90, 60); break;
+      case 'gate': this.shake = Math.max(this.shake, e.kind === 'fast' ? 2 : 1); burst(14, e.x, e.y - 30, e.kind === 'fast' ? ['#ff7ad9', '#fff'] : e.kind === 'slow' ? ['#5ab8ff', '#fff'] : ['#9be36b', '#fff'], 100); break;
       case 'secret': burst(26, e.x, e.y, ['#e8ecf8', '#ffd85a', '#fff'], 140); pop(e.x, e.y - 8, `숨은 코인 ${e.slot + 1}!`, '#ffd85a'); break;
       case 'airjump':
         this.squash = -0.1;
@@ -888,6 +891,9 @@ export class Renderer {
         const s = (c.kind === 'gold' ? this.sprites.gold : this.sprites.coin)[f]!;
         g.drawImage(s, Math.round(c.x - cx - 3), Math.round(c.y - cy - 3 + Math.sin(this.t * 4 + c.x * 0.05)));
       }
+      for (const o of r.orbs ?? []) drawOrb(g, Math.round(o.x - cx), Math.round(o.y - cy), o.kind, this.t, p.gone.includes(o.id));
+      for (const d of r.pads ?? []) drawPad(g, Math.round(d.x - cx), Math.round(d.y - cy), d.kind, this.t);
+      for (const s of r.gates ?? []) drawGate(g, Math.round(s.x - cx), Math.round(s.y - cy), GATE_H, s.kind, this.t);
       // Hidden coins: dimmed where this player already holds that one.
       for (const c of r.secrets ?? []) if (!c.taken) drawSecret(g, Math.round(c.x - cx - 6), Math.round(c.y - cy - 6 + Math.sin(this.t * 3) * 2), this.t, (this.secretsHeld >> c.slot & 1) === 1);
     }

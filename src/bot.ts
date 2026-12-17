@@ -108,7 +108,8 @@ export class Bot {
       if (o.bad || !o.landed) continue;
       const risky = o.landed === 'tank' || o.landed === 'line';
       if ((risky && this.want.has('risk')) || (o.stomped && this.want.has('stomp'))) return { hold, wanted: true };
-      let room = Math.min(o.player.ground!.x1 - o.player.x, 120);
+      // Landed on a pad: thrown up again at once, which is room enough.
+      let room = Math.min((o.player.ground?.x1 ?? Infinity) - o.player.x, 120);
       if (o.landed === 'road') room = 0;
       if (room > bestRoom) { bestRoom = room; best = { hold, wanted: false }; }
     }

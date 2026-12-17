@@ -1,5 +1,5 @@
 import { BOOST_RATE, GLIDE_FALL, SLOW_RATE } from './items';
-import type { Enemy, Obstacle, Roof } from './world';
+import type { Enemy, GateKind, Obstacle, OrbKind, PadKind, Roof } from './world';
 import { roadCars } from './traffic';
 import { GEAR_MAX, gearOf } from './progression';
 
@@ -53,6 +53,15 @@ export const FALL_LIMIT = 150;
 /** An updraft pushes up this hard, up to this rising speed. */
 export const UPDRAFT = 2400;
 export const VENT_RISE = 260;
+/** What a ring does to the rising speed: yellow a jump a little higher than a full one, pink a short hop, blue a dive. */
+export const ORB_V: Record<OrbKind, number> = { yellow: -330, pink: -220, blue: MAX_FALL };
+/** How near the runner's body a ring's middle must be to be touched. */
+export const ORB_REACH = 9;
+/** A pad's launch, and its width. */
+export const PAD_V: Record<PadKind, number> = { yellow: -400, pink: -270 };
+export const PAD_W = 14;
+/** How a portal sets the pace. */
+export const GATE_SPEED: Record<GateKind, number> = { slow: 0.8, normal: 1, fast: 1.3 };
 
 /** half is the distance in pixels by which half the gain is reached. */
 /** lapGear: how much faster each gear of an endless run is (made maps have no gears). */
@@ -130,6 +139,8 @@ export interface Player {
   grace: number;
   spared: readonly number[];
   pace: Readonly<Pace>;
+  /** The last speed portal's factor on the pace. */
+  speedMul: number;
 }
 
 export interface JumpInput { pressed: boolean; held: boolean; slide?: boolean }
@@ -151,6 +162,9 @@ export type PhysEvent =
   | { type: 'trafficHit'; x: number; y: number }
   | { type: 'spiked'; x: number; y: number }
   | { type: 'hooked'; x: number; y: number; tx: number; ty: number }
+  | { type: 'orb'; kind: OrbKind; x: number; y: number }
+  | { type: 'pad'; kind: PadKind; x: number; y: number }
+  | { type: 'gate'; kind: GateKind; x: number; y: number }
   | { type: 'fell' };
 
 export function newPlayer(x: number, y: number, pace: Readonly<Pace> = DEFAULT_PACE): Player {
@@ -158,7 +172,7 @@ export function newPlayer(x: number, y: number, pace: Readonly<Pace> = DEFAULT_P
     time: 0, x, y, vx: paceSpeed(pace, 0), vy: 0, ground: null, groundTime: 1, airTime: 0, coyote: 0, buffer: 0,
     holdTime: 0, jumping: false, boost: 0, stumble: 0, lastHit: -1, crashed: false, lastRoofY: y,
     landedFromAir: false, airUsed: false, airCooldown: 0, airBonus: 0, boostTime: 0, shield: false, glideTime: 0, slowTime: 0, hook: false, gone: [], pace,
-    slide: 0, slideCooldown: 0, slideBuffer: 0, under: 0, passed: [], inside: 0, road: 0, grace: 0, spared: [],
+    slide: 0, slideCooldown: 0, slideBuffer: 0, under: 0, passed: [], inside: 0, road: 0, grace: 0, spared: [], speedMul: 1,
   };
 }
 
@@ -304,11 +318,18 @@ export function stepPlayer(p: Player, input: JumpInput, roofs: readonly Roof[], 
     p.coyote = Math.max(0, p.coyote - dt);
   }
 
-  const speedTarget = () => (paceSpeed(p.pace, p.x) + p.boost * BOOST_SPEED) * (p.stumble > 0 ? STUMBLE_FACTOR : 1);
+  const speedTarget = () => (paceSpeed(p.pace, p.x) * p.speedMul + p.boost * BOOST_SPEED) * (p.stumble > 0 ? STUMBLE_FACTOR : 1);
 
   if (input.pressed) p.buffer = BUFFER;
   const grounded = p.ground !== null || p.coyote > 0;
-  if (grounded && !p.crashed && p.buffer > 0) {
+  // In the air, a press (or one just before) on a ring is taken by the ring, before any air jump.
+  const orb = !grounded && !p.crashed && p.buffer > 0 ? touchedOrb(p, roofs) : null;
+  if (orb) {
+    p.gone = [...p.gone.slice(-39), orb.id];
+    p.vy = ORB_V[orb.kind];
+    p.buffer = 0; p.jumping = false; p.holdTime = HOLD_MAX; p.slideBuffer = 0; p.landedFromAir = false;
+    emit({ type: 'orb', kind: orb.kind, x: orb.x, y: orb.y });
+  } else if (grounded && !p.crashed && p.buffer > 0) {
     // A buffered press still jumps, but only a fresh press after touchdown earns the boost.
     const perfect = input.pressed && p.ground !== null && p.landedFromAir && p.groundTime <= PERFECT_WINDOW;
     if (perfect) {
@@ -426,6 +447,7 @@ export function stepPlayer(p: Player, input: JumpInput, roofs: readonly Roof[], 
     }
   }
 
+  if (!p.crashed) { gates(p, prevX, roofs, emit); pads(p, roofs, emit); }
   if (!p.crashed) passage(p, roofs, emit);
   // Spikes come first and end the step: no shield, stumble or wire hook saves the runner from them.
   if (!p.crashed && spiked(p, roofs, emit)) return;
@@ -433,6 +455,41 @@ export function stepPlayer(p: Player, input: JumpInput, roofs: readonly Roof[], 
   if (!p.crashed) traffic(p, roofs, emit);
   if (p.hook) hook(p, roofs, emit);
   if (p.y > p.lastRoofY + FALL_LIMIT) emit({ type: 'fell' });
+}
+
+/** The ring the body touches, not used yet. */
+function touchedOrb(p: Player, roofs: readonly Roof[]): { id: number; kind: OrbKind; x: number; y: number } | null {
+  for (const r of roofs) for (const o of r.orbs ?? []) {
+    if (p.gone.includes(o.id)) continue;
+    const dx = Math.max(p.x - o.x, 0, o.x - (p.x + PW)), dy = Math.max(p.y - bodyHeight(p) - o.y, 0, o.y - p.y);
+    if (dx <= ORB_REACH && dy <= ORB_REACH) return o;
+  }
+  return null;
+}
+
+/** Running onto a pad throws the runner up: the jump is the pad's, with no hold. */
+function pads(p: Player, roofs: readonly Roof[], emit: (e: PhysEvent) => void): void {
+  if (!p.ground) return;
+  for (const r of roofs) for (const d of r.pads ?? []) {
+    if (p.gone.includes(d.id) || !overlaps(p, d.x, d.x + PAD_W) || Math.abs(p.y - d.y) > 1) continue;
+    p.gone = [...p.gone.slice(-39), d.id];
+    p.vy = PAD_V[d.kind]; p.ground = null; p.coyote = 0; p.airTime = 0; p.jumping = false; p.holdTime = HOLD_MAX;
+    p.landedFromAir = false; p.slide = 0; p.buffer = 0;
+    emit({ type: 'pad', kind: d.kind, x: d.x + PAD_W / 2, y: d.y });
+    return;
+  }
+}
+
+/** Going past a portal sets the pace, and the speed with it at once. */
+function gates(p: Player, prevX: number, roofs: readonly Roof[], emit: (e: PhysEvent) => void): void {
+  const c = p.x + PW / 2, was = prevX + PW / 2;
+  for (const r of roofs) for (const g of r.gates ?? []) {
+    if (was >= g.x || c < g.x) continue;
+    const before = p.speedMul;
+    p.speedMul = GATE_SPEED[g.kind];
+    if (before) p.vx *= p.speedMul / before;
+    emit({ type: 'gate', kind: g.kind, x: g.x, y: g.y });
+  }
 }
 
 /** A runner caught below the next roof's top, short of it, is pulled up onto it once. Never on a street. */
