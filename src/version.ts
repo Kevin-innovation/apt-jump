@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.6', date: '2026-12-18', title: '별점 숫자 보이게',
+    notes: [
+      '완주 후 난이도 별점 버튼의 숫자가 배경에 묻혀 안 보이던 것을 고쳤어요',
+    ],
+  },
+  {
     version: '3.22.5', date: '2026-12-17', title: '첫 화면 너비 맞춤',
     notes: [
       '첫 화면의 패치노트 · 오늘의 미션 · 오늘의 도전 · 알림부터 아래 버튼까지 모두 같은 너비로 줄을 맞췄어요',

@@ -884,7 +884,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 /* A map's own screen (like it, or report it with a reason) and the heart after a finished shared map: the game's buttons. */
 .r-stars:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 4px 0; }
 .r-stars > span { width: 100%; text-align: center; font-size: 13px; color: #ffd85a; }
-.r-stars button { width: auto; min-width: 30px; min-height: 30px; padding: 0 4px; font-size: 13px; }
+.r-stars button { width: auto; min-width: 30px; min-height: 30px; padding: 0 4px; font-size: 13px; background: #fff6e0; color: #1a1230; font-weight: 700; }
 .r-stars button[aria-pressed="true"] { background: #ffd85a; color: #1a1230; }
 .mt-social:not([hidden]), .r-like-row:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 6px; }
 .mt-social button, .r-like-row button { min-height: 40px; padding: 0 1em; color: #f4f1f8; background: #2c2052; border: 2px solid #7a68b8; }
