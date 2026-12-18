@@ -1196,3 +1196,54 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
   .list-loading .boot-spin i:nth-child(2) { animation-delay: .2s; } .list-loading .boot-spin i:nth-child(3) { animation-delay: .4s; } .list-loading .boot-spin i:nth-child(4) { animation-delay: .6s; }
 }
 #maps #shared-list .card .map-stats > .counts { grid-template-columns: 3.7em 2.9em 5.3em 2.5em auto; justify-items: start; text-align: left; }
+
+/* ---- Admin 3.24: 회원 and 맵 tabs; the maps half with its own counts, chart, makers, reports and table. ---- */
+#admin { grid-template-rows: auto minmax(0, 1fr); }
+#admin .admin-view { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; }
+#admin .admin-view[hidden] { display: none; }
+#admin .admin-tabs { display: flex; gap: 4px; }
+#admin .admin-tabs button { min-width: 72px; background: var(--ad-panel); color: var(--ad-mute); border: 1px solid var(--ad-line); }
+#admin .admin-tabs button[aria-selected='true'] { color: #140c2e; background: var(--ad-accent); border-color: var(--ad-accent); }
+#admin .admin-feed { grid-template-columns: 1fr 1fr; }
+#admin .admin-mapgrid { grid-template-columns: minmax(280px, 0.9fr) minmax(0, 2.6fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "side list"; }
+#admin .admin-side { grid-area: side; display: grid; grid-template-rows: 120px minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
+#admin .admin-side > div { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+#admin .admin-side h3 { width: auto; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--ad-ink); }
+#admin .admin-side h3 small { font-weight: 400; color: var(--ad-mute); }
+#admin #admin-reports li { grid-template-columns: minmax(0, 1fr) auto; }
+#admin #admin-reports li > small { grid-column: 1; }
+#admin #admin-reports li > button { grid-column: 2; grid-row: 1 / span 2; }
+#admin .admin-maplist { grid-area: list; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; }
+#admin-map-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+#admin-map-table th { position: sticky; top: 0; height: 28px; padding: 0 6px; font-size: 11px; font-weight: 700; color: var(--ad-mute); text-align: left; background: var(--ad-panel); border-bottom: 1px solid var(--ad-line); cursor: pointer; white-space: nowrap; }
+#admin-map-table th:nth-child(1) { width: auto; } #admin-map-table th:nth-child(2) { width: 64px; } #admin-map-table th:nth-child(3), #admin-map-table th:nth-child(4) { width: 62px; }
+#admin-map-table th:nth-child(5) { width: 56px; } #admin-map-table th:nth-child(6), #admin-map-table th:nth-child(7) { width: 40px; }
+#admin-map-table th:nth-child(8) { width: 118px; cursor: default; } #admin-map-table th:nth-child(9) { width: 236px; cursor: default; }
+#admin-map-table th.num, #admin-map-table td.num { text-align: right; }
+#admin-map-table th[aria-sort='descending']::after { content: ' ▼'; color: var(--ad-accent); }
+#admin-map-table th[aria-sort='ascending']::after { content: ' ▲'; color: var(--ad-accent); }
+#admin-map-table td { height: 34px; padding: 0 6px; border-bottom: 1px solid #261f48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+#admin-map-table td.who b { font-size: 13px; font-weight: 700; }
+#admin-map-table td.who small { margin-left: 6px; color: var(--ad-mute); font-size: 11px; }
+#admin-map-table td.bad { color: #ffb3c0; font-weight: 700; }
+#admin-map-table td.state { display: table-cell; }
+#admin-map-table td.state .tag + .tag { margin-left: 3px; }
+#admin .tag.good { background: #4a3f1f; color: #ffe3a0; }
+#admin .tag.pick { background: #1f3f4a; color: #a0f0ff; }
+/* Five buttons in fixed, equal cells: they never wrap or change size. */
+#admin-map-table td.acts { display: table-cell; }
+#admin-map-table td.acts { padding-right: 0; }
+#admin-map-table td.acts > button { box-sizing: border-box; width: 44px; min-width: 0; min-height: 26px; height: 26px; margin: 0 2px 0 0; padding: 0; font-size: 12px; }
+#admin-map-table td.acts > button[aria-pressed='true'] { background: #ffd85a; color: #1a1230; border-color: #ffd85a; }
+#admin-map-table tbody tr:hover { background: #261f4a; }
+@media (max-width: 1000px), (max-height: 560px) {
+  #admin .admin-view { display: flex; flex-direction: column; }
+  #admin .admin-mapgrid { grid-template-columns: 1fr; grid-template-areas: "list" "side"; }
+  #admin .admin-maplist { height: 560px; } #admin .admin-side { height: 520px; }
+  #admin .admin-maplist .admin-table-wrap { overflow-x: auto; }
+  #admin-map-table { min-width: 860px; }
+}
+/* Ten counts and the two picks: seven columns, two full rows, the picks two columns wide so their names show whole. */
+#admin #admin-map-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#admin #admin-map-kpis > div:nth-last-child(-n + 2) { grid-column: span 2; }
+#admin #admin-map-kpis > div:nth-last-child(-n + 2) b { font-size: 15px; line-height: 22px; }

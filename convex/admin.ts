@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { DEFAULT_COSTUME, DEFAULT_DECO, DEFAULT_EFFECT, shopItem } from '../src/shop';
 import { paginationOptsValidator } from 'convex/server';
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 import { nicknameKey } from '../src/nickname';
 import { PASSWORD_MAX, PASSWORD_MIN, SIGN_UP_ERRORS } from '../src/username';
 import { weekKey } from '../src/week';
@@ -11,9 +11,9 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { notify } from './notifications';
 import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
-import { PICK_NAMES, pickKey, setPick } from './picks';
+import { PICK_NAMES, pickKey, pickOf, setPick } from './picks';
 import { addMaker } from './stats';
-import { MAKER_POINTS } from '../src/maker';
+import { GRADES, gradeOf, MAKER_POINTS } from '../src/maker';
 
 /** The one admin: the account that owns this sign-in id in Convex Auth's username component. */
 export const ADMIN_USERNAME = 'kvkvkv';
@@ -343,6 +343,75 @@ export const reportedMaps = query({
       for (const r of await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(200)) reasons[r.reason ?? 'other'] = (reasons[r.reason ?? 'other'] ?? 0) + 1;
       return { id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime, reasons };
     }));
+  },
+});
+
+const mapRowShape = v.object({
+  id: v.id('maps'), title: v.string(), author: v.string(), createdAt: v.number(), updatedAt: v.number(), segments: v.number(),
+  week: v.number(), starts: v.number(), clears: v.number(), likes: v.number(), reports: v.number(), featured: v.number(),
+  stars: v.number(), hint: v.boolean(), pick: v.union(v.literal('day'), v.literal('week'), v.null()),
+});
+const makerRowShape = v.object({ userId: v.id('users'), nickname: v.string(), maps: v.number(), points: v.number(), grade: v.string(), hearts: v.number(), starts: v.number() });
+
+/**
+ * The maps side of the admin page: counts, new maps a day over 14 days, every map (to the read cap) with what the
+ * table sorts by, and the makers by points.
+ */
+export const mapOverview = query({
+  args: {},
+  returns: v.object({
+    total: v.number(), today: v.number(), week: v.number(), weekStarts: v.number(), starts: v.number(), clears: v.number(),
+    makers: v.number(), hinted: v.number(), featured: v.number(), reported: v.number(), cap: v.number(),
+    days: v.array(v.object({ day: v.string(), maps: v.number() })),
+    maps: v.array(mapRowShape), top: v.array(makerRowShape),
+    picks: v.object({ day: v.union(v.string(), v.null()), week: v.union(v.string(), v.null()) }),
+  }),
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const now = Date.now(), keys = lastDays(14, now).reverse(), wk = weekKey(now);
+    const dayOf = (t: number) => new Date(t + 9 * 3_600_000).toISOString().slice(0, 10);
+    const days = new Map(keys.map((k) => [k, { day: k, maps: 0 }]));
+    const weekly = new Map<string, number>();
+    for (const w of await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', wk)).take(COUNT_CAP)) weekly.set(w.mapId, w.starts);
+    const [dayPick, weekPick] = await Promise.all([pickOf(ctx, pickKey('day', now)), pickOf(ctx, pickKey('week', now))]);
+    const names = new Map<Id<'users'>, string>();
+    const owners = new Map<Id<'users'>, { maps: number; starts: number }>();
+    const rows: Infer<typeof mapRowShape>[] = [];
+    let starts = 0, clears = 0, hinted = 0, featured = 0, reported = 0, today = 0, week = 0;
+    const todayKey = keys[keys.length - 1]!;
+    for await (const m of ctx.db.query('maps').order('desc')) {
+      if (!names.has(m.ownerId)) names.set(m.ownerId, (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)');
+      const o = owners.get(m.ownerId) ?? { maps: 0, starts: 0 };
+      o.maps++; o.starts += m.rateAttempts ?? 0; owners.set(m.ownerId, o);
+      const made = dayOf(m._creationTime), d = days.get(made);
+      if (d) d.maps++;
+      if (made === todayKey) today++;
+      if (now - m._creationTime < 7 * DAY) week++;
+      starts += m.rateAttempts ?? 0; clears += m.rateCompletions ?? 0;
+      if (m.hint) hinted++;
+      if (m.featured) featured++;
+      if (m.reports) reported++;
+      rows.push({
+        id: m._id, title: m.title, author: names.get(m.ownerId)!, createdAt: m._creationTime, updatedAt: m.updatedAt, segments: m.segments,
+        week: weekly.get(m._id) ?? 0, starts: m.rateAttempts ?? 0, clears: m.rateCompletions ?? 0, likes: m.likes ?? 0, reports: m.reports ?? 0,
+        featured: m.featured ?? 0, stars: m.starVotes && m.starVotes >= 3 ? Math.round((m.starSum ?? 0) / m.starVotes) : 0, hint: !!m.hint,
+        pick: m._id === dayPick ? 'day' as const : m._id === weekPick ? 'week' as const : null,
+      });
+      if (rows.length >= COUNT_CAP) break;
+    }
+    const top = [];
+    for (const r of await ctx.db.query('makerStats').withIndex('by_points').order('desc').take(15)) {
+      const o = owners.get(r.userId);
+      if (!o) continue;
+      const p = r.points ?? 0;
+      top.push({ userId: r.userId, nickname: names.get(r.userId) ?? (await ctx.db.get(r.userId))?.nickname ?? '(탈퇴)', maps: o.maps, points: p, grade: GRADES[gradeOf(p)]!.name, hearts: r.hearts, starts: o.starts });
+    }
+    const title = (id: Id<'maps'> | null) => (id && rows.find((r) => r.id === id)?.title) ?? null;
+    return {
+      total: rows.length, today, week, weekStarts: [...weekly.values()].reduce((a, b) => a + b, 0), starts, clears,
+      makers: owners.size, hinted, featured, reported, cap: COUNT_CAP, days: [...days.values()], maps: rows, top,
+      picks: { day: title(dayPick), week: title(weekPick) },
+    };
   },
 });
 

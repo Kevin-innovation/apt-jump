@@ -1,6 +1,6 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from '../username';
 import { shopItem } from '../shop';
-import { errorText, type AdminDay, type AdminMember, type AdminShop, type Online } from './types';
+import { errorText, type AdminMapRow, type AdminMaps, type AdminMember, type AdminShop, type Online } from './types';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const num = (n: number) => n.toLocaleString('ko-KR');
@@ -19,6 +19,8 @@ const REASONS: Record<string, string> = { name: '이름', impossible: '깰 수 �
 const STATUS: Record<string, string> = { done: '등록', rejected: '무효', open: '진행 중', claimed: '확인 중' };
 type SortKey = 'nickname' | 'lastActiveAt' | 'lastLoginAt' | 'lastPlayAt' | 'runs7d' | 'plays' | 'weekBest' | 'coins' | 'joinedAt';
 const sortValue = (m: AdminMember, k: SortKey): number | string => k === 'nickname' ? (m.nickname ?? m.username ?? '') : k === 'weekBest' ? (m.weekBest?.score ?? -1) : (m[k] ?? -1);
+type MapSortKey = 'title' | 'createdAt' | 'week' | 'starts' | 'rate' | 'likes' | 'reports';
+const mapSortValue = (m: AdminMapRow, k: MapSortKey): number | string => k === 'title' ? m.title : k === 'rate' ? (m.starts ? m.clears / m.starts : -1) : m[k];
 /** Drops the items of a list that would show only in part, so it ends on a whole row. */
 function fit(list: HTMLElement): void {
   const bottom = list.getBoundingClientRect().bottom;
@@ -28,7 +30,7 @@ function fit(list: HTMLElement): void {
 const BAR = '#3987e5';
 
 /** A single-series bar chart of 14 days: bars from the baseline, the latest and the highest labelled, a tooltip on each. */
-function dayChart(days: readonly AdminDay[], value: (d: AdminDay) => number, unit: string): SVGSVGElement {
+function dayChart<D extends { day: string }>(days: readonly D[], value: (d: D) => number, unit: string): SVGSVGElement {
   const NS = 'http://www.w3.org/2000/svg', W = 300, H = 96, L = 4, R = 4, T = 14, B = 14;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -78,6 +80,12 @@ export class AdminScreen {
   private detailTicket = 0;
   /** What waits for the confirm button, always about the member now selected. */
   private pending: (() => Promise<void>) | null = null;
+  /** Which half of the page shows: the members or the maps. */
+  private view: 'people' | 'maps' = 'people';
+  private mapRows: AdminMapRow[] = [];
+  private mapSort: { key: MapSortKey; desc: boolean } = { key: 'week', desc: true };
+  private mapPage = 0;
+  private mapQuery = '';
 
   constructor(private online: () => Online | null) {
     ($('admin-search') as HTMLFormElement).addEventListener('submit', (e) => {
@@ -114,6 +122,125 @@ export class AdminScreen {
     // The table shows as many rows as fit, page by page.
     window.addEventListener('resize', () => { if (!$('admin').hidden) this.table(); });
     $('admin-no').addEventListener('click', () => this.cancel());
+    $('admin-tab-people').addEventListener('click', () => this.show('people'));
+    $('admin-tab-maps').addEventListener('click', () => this.show('maps'));
+    ($('admin-map-search') as HTMLFormElement).addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.mapQuery = ($('admin-map-q') as HTMLInputElement).value.trim().toLowerCase();
+      this.mapPage = 0;
+      this.mapTable();
+    });
+    $('admin-map-prev').addEventListener('click', () => { this.mapPage--; this.mapTable(); });
+    $('admin-map-next').addEventListener('click', () => { this.mapPage++; this.mapTable(); });
+    document.querySelectorAll<HTMLElement>('#admin-map-table th[data-sort]').forEach((th) => {
+      th.tabIndex = 0;
+      const go = () => {
+        const key = th.dataset.sort as MapSortKey;
+        this.mapSort = { key, desc: this.mapSort.key === key ? !this.mapSort.desc : key !== 'title' };
+        this.mapPage = 0;
+        this.mapTable();
+      };
+      th.addEventListener('click', go);
+      th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+    window.addEventListener('resize', () => { if (!$('admin').hidden && this.view === 'maps') this.mapTable(); });
+  }
+
+  /** The members' half or the maps' half; the maps load the first time they are shown. */
+  private show(view: 'people' | 'maps'): void {
+    this.view = view;
+    $('admin-tab-people').setAttribute('aria-selected', String(view === 'people'));
+    $('admin-tab-maps').setAttribute('aria-selected', String(view === 'maps'));
+    $('admin-people-view').hidden = view !== 'people';
+    $('admin-maps-view').hidden = view !== 'maps';
+    if (view === 'maps') { if (this.mapRows.length) this.mapTable(); else void this.maps(); }
+    else this.table();
+  }
+
+  /** The maps' half: counts, new maps a day, the makers, reports, and every map in a table to sort and act on. */
+  private async maps(): Promise<void> {
+    const online = this.online();
+    if (!online) return;
+    const ticket = this.ticket;
+    try {
+      const [m] = await Promise.all([online.admin.maps(), this.reports()]);
+      if (ticket !== this.ticket) return;
+      this.mapStats(m);
+      this.mapRows = m.maps;
+      this.mapTable();
+    } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
+  }
+
+  private mapStats(m: AdminMaps): void {
+    const capped = (n: number) => n >= m.cap ? `${num(n)}+` : num(n);
+    const rate = m.starts ? `${Math.round((m.clears / m.starts) * 100)}%` : '-';
+    $('admin-map-kpis').replaceChildren(...([
+      ['공유 맵', capped(m.total)], ['오늘 새 맵', num(m.today)], ['7일 새 맵', num(m.week)], ['제작자', num(m.makers)],
+      ['이번 주 맵 플레이', num(m.weekStarts)], ['전체 맵 플레이', num(m.starts)], ['전체 완주', num(m.clears)], ['평균 완주율', rate],
+      ['힌트 단 맵', num(m.hinted)], ['추천 · 명예', num(m.featured)],
+      ['오늘의 맵', m.picks.day ?? '-'], ['주간 도전', m.picks.week ?? '-'],
+    ] as const).map(([label, value]) => { const d = el('div', ''); d.append(el('span', '', label), el('b', '', value)); d.title = `${label}: ${value}`; return d; }));
+    $('admin-chart-maps').replaceChildren(dayChart(m.days, (d) => d.maps, '개'));
+    $('admin-makers').replaceChildren(...m.top.map((r, i) => {
+      const li = el('li', '');
+      li.append(el('span', '', `${i + 1}. ${r.nickname} · ${r.grade}`), el('small', '', `${num(r.points)}점 · 맵 ${num(r.maps)} · ▶${num(r.starts)} · ♥${num(r.hearts)}`));
+      return li;
+    }));
+    if (!m.top.length) $('admin-makers').append(el('li', 'admin-muted', '아직 없어요.'));
+  }
+
+  /** The maps table: searched, sorted by the chosen column, as many rows as fit, a page at a time. */
+  private mapTable(): void {
+    const body = $('admin-map-rows'), { key, desc } = this.mapSort, q = this.mapQuery;
+    document.querySelectorAll<HTMLElement>('#admin-map-table th[data-sort]').forEach((th) =>
+      th.setAttribute('aria-sort', th.dataset.sort === key ? (desc ? 'descending' : 'ascending') : 'none'));
+    const rows = this.mapRows.filter((m) => !q || m.title.toLowerCase().includes(q) || m.author.toLowerCase().includes(q)).sort((a, b) => {
+      const x = mapSortValue(a, key), y = mapSortValue(b, key);
+      const c = typeof x === 'string' ? x.localeCompare(String(y), 'ko') : x - (y as number);
+      return desc ? -c : c;
+    });
+    $('admin-map-count').textContent = q ? `찾은 맵 ${num(rows.length)}개` : `${num(rows.length)}개`;
+    const wrap = body.closest('.admin-table-wrap') as HTMLElement, head = wrap.querySelector('thead') as HTMLElement;
+    const per = Math.max(3, Math.floor((wrap.clientHeight - head.offsetHeight) / 34));
+    const pages = Math.max(1, Math.ceil(rows.length / per));
+    this.mapPage = Math.max(0, Math.min(pages - 1, this.mapPage));
+    const online = this.online();
+    body.replaceChildren(...rows.slice(this.mapPage * per, (this.mapPage + 1) * per).map((m) => {
+      const tr = el('tr', '');
+      const name = el('td', 'who');
+      name.append(el('b', '', m.title), el('small', '', m.author));
+      name.title = `${m.title} · ${m.author} · 구간 ${m.segments}개`;
+      const state = el('td', 'state');
+      if (m.featured) state.append(el('span', 'tag good', m.featured >= 2 ? '명예' : '추천'));
+      if (m.pick) state.append(el('span', 'tag pick', m.pick === 'day' ? '오늘' : '주간'));
+      if (m.hint) state.append(el('span', 'tag', '힌트'));
+      const acts = el('td', 'acts');
+      const act = (label: string, tip: string, run: () => Promise<void>, on = false) => {
+        const b = el('button', 'small', label) as HTMLButtonElement;
+        b.type = 'button';
+        b.title = tip;
+        b.setAttribute('aria-pressed', String(on));
+        b.addEventListener('click', () => {
+          b.disabled = true;
+          run().then(() => { this.say(`「${m.title}」: ${tip} 완료`); return Promise.all([this.maps(), this.logs()]); }, (e) => { b.disabled = false; this.say(errorText(e)); });
+        });
+        return b;
+      };
+      if (online) acts.append(
+        act('추천', '추천 맵으로', () => online.admin.feature(m.id, 1), m.featured === 1), act('명예', '명예 맵으로', () => online.admin.feature(m.id, 2), m.featured === 2),
+        act('해제', '추천 · 명예 해제', () => online.admin.feature(m.id, 0)), act('오늘', '오늘의 맵으로', () => online.admin.pick(m.id, 'day'), m.pick === 'day'),
+        act('주간', '주간 도전 맵으로', () => online.admin.pick(m.id, 'week'), m.pick === 'week'));
+      const rate = m.starts ? `${Math.round((m.clears / m.starts) * 100)}%` : '-';
+      const made = el('td', '', ago(m.createdAt));
+      made.title = when(m.createdAt);
+      tr.append(name, made, el('td', 'num', num(m.week)), el('td', 'num', num(m.starts)), el('td', 'num', rate), el('td', 'num', num(m.likes)),
+        el('td', m.reports ? 'num bad' : 'num', num(m.reports)), state, acts);
+      return tr;
+    }));
+    if (!rows.length) { const tr = el('tr', ''), td = el('td', 'admin-muted', '맵이 없어요.') as HTMLTableCellElement; td.colSpan = 9; tr.append(td); body.append(tr); }
+    $('admin-map-page').textContent = `${this.mapPage + 1} / ${pages}`;
+    ($('admin-map-prev') as HTMLButtonElement).disabled = this.mapPage <= 0;
+    ($('admin-map-next') as HTMLButtonElement).disabled = this.mapPage >= pages - 1;
   }
 
   /** Shows what is about to happen and to whom; only the confirm button does it. */
@@ -151,7 +278,8 @@ export class AdminScreen {
     this.search = '';
     ($('admin-q') as HTMLInputElement).value = '';
     this.list = [];
-    for (const id of ['admin-stats', 'admin-members', 'admin-logs', 'admin-reports', 'admin-recent', 'admin-chart-plays', 'admin-chart-players', 'admin-chart-signups', 'admin-detail-name', 'admin-detail-info', 'admin-confirm-who']) $(id).replaceChildren();
+    this.mapRows = [];
+    for (const id of ['admin-stats', 'admin-members', 'admin-logs', 'admin-reports', 'admin-recent', 'admin-chart-plays', 'admin-chart-players', 'admin-chart-signups', 'admin-detail-name', 'admin-detail-info', 'admin-confirm-who', 'admin-map-kpis', 'admin-chart-maps', 'admin-makers', 'admin-map-rows']) $(id).replaceChildren();
   }
 
   async open(): Promise<void> {
@@ -187,7 +315,8 @@ export class AdminScreen {
       this.say(errorText(e));
       return;
     }
-    await Promise.all([this.members(), this.logs(), this.reports(), this.features()]);
+    await Promise.all([this.members(), this.logs()]);
+    if (this.view === 'maps') await this.maps();
   }
 
   /** Maps players reported, each with a button that takes it down (pressed twice). */
@@ -205,7 +334,7 @@ export class AdminScreen {
         down.addEventListener('click', () => {
           if (!down.dataset.sure) { down.dataset.sure = '1'; down.textContent = '정말 내리기'; return; }
           down.disabled = true;
-          online.admin.removeMap(m.id).then(() => { this.say(`「${m.title}」을 내렸어요.`); return Promise.all([this.reports(), this.logs()]); }, (e) => { down.disabled = false; this.say(errorText(e)); });
+          online.admin.removeMap(m.id).then(() => { this.say(`「${m.title}」을 내렸어요.`); return Promise.all([this.maps(), this.logs()]); }, (e) => { down.disabled = false; this.say(errorText(e)); });
         });
         const why = Object.entries(m.reasons).map(([k, n]) => `${REASONS[k] ?? k} ${n}`).join(', ');
         li.append(el('span', '', `${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)}${why ? ` (${why})` : ''} · ♥ ${num(m.likes)}`), down);
@@ -213,36 +342,6 @@ export class AdminScreen {
         return li;
       }));
       if (!list.length) box.append(el('li', 'admin-muted', '신고된 맵이 없어요.'));
-    } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
-  }
-
-  /** The most played maps and the featured ones: make one 추천 or 명예 (or neither), or today's or this week's pick. */
-  private async features(): Promise<void> {
-    const online = this.online(), box = $('admin-feature');
-    if (!online) return;
-    const ticket = this.ticket;
-    try {
-      const list = await online.admin.featureCandidates();
-      if (ticket !== this.ticket) return;
-      box.replaceChildren(...list.map((m) => {
-        const li = el('li', '');
-        const act = (label: string, run: () => Promise<void>, on = false) => {
-          const b = el('button', 'small', label) as HTMLButtonElement;
-          b.type = 'button';
-          if (on) b.setAttribute('aria-pressed', 'true');
-          b.addEventListener('click', () => {
-            b.disabled = true;
-            run().then(() => { this.say(`「${m.title}」: ${label} 완료`); return Promise.all([this.features(), this.logs()]); }, (e) => { b.disabled = false; this.say(errorText(e)); });
-          });
-          return b;
-        };
-        const level = ['', ' · 추천', ' · 명예'][m.featured] ?? '';
-        li.append(el('span', '', `${m.title} · ${m.author}${level}`), el('small', '', `플레이 ${num(m.starts)} · 완주 ${num(m.clears)} · ♥ ${num(m.likes)}`),
-          act('추천', () => online.admin.feature(m.id, 1), m.featured === 1), act('명예', () => online.admin.feature(m.id, 2), m.featured === 2),
-          act('해제', () => online.admin.feature(m.id, 0)), act('오늘의 맵', () => online.admin.pick(m.id, 'day')), act('주간 도전', () => online.admin.pick(m.id, 'week')));
-        return li;
-      }));
-      if (!list.length) box.append(el('li', 'admin-muted', '공유된 맵이 없어요.'));
     } catch (e) { if (ticket === this.ticket) this.say(errorText(e)); }
   }
 

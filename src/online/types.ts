@@ -52,6 +52,15 @@ export interface AdminDay { day: string; plays: number; signups: number; players
 export interface AdminTrends { days: AdminDay[]; recent: { at: number; nickname: string | null; userId: string; status: string }[]; coins: number; costumes: number; activeToday: number }
 export interface AdminLogEntry { at: number; action: string; target: string; targetId: string; sessions: number; amount?: number; note?: string }
 export interface AdminShop { coins: number; coinsEarned: number; owned: string[]; costume: string }
+export interface AdminMapRow {
+  id: string; title: string; author: string; createdAt: number; updatedAt: number; segments: number; week: number; starts: number; clears: number;
+  likes: number; reports: number; featured: number; stars: number; hint: boolean; pick: 'day' | 'week' | null;
+}
+export interface AdminMaker { userId: string; nickname: string; maps: number; points: number; grade: string; hearts: number; starts: number }
+export interface AdminMaps {
+  total: number; today: number; week: number; weekStarts: number; starts: number; clears: number; makers: number; hinted: number; featured: number;
+  reported: number; cap: number; days: { day: string; maps: number }[]; maps: AdminMapRow[]; top: AdminMaker[]; picks: { day: string | null; week: string | null };
+}
 /** The admin page's calls. The server checks every one: these only carry them. */
 export interface AdminApi {
   amI(): Promise<boolean>;
@@ -67,6 +76,7 @@ export interface AdminApi {
   logs(cursor: string | null): Promise<{ page: AdminLogEntry[]; isDone: boolean; continueCursor: string }>;
   reportedMaps(): Promise<ReportedMap[]>;
   featureCandidates(): Promise<FeatureCandidate[]>;
+  maps(): Promise<AdminMaps>;
   feature(id: string, level: number): Promise<void>;
   pick(id: string, kind: 'day' | 'week'): Promise<void>;
   removeMap(id: string): Promise<void>;
