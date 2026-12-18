@@ -108,6 +108,7 @@ export function connect(url: string): Online {
       reportedMaps: () => client.query(api.admin.reportedMaps, {}),
       removeMap: async (id) => { await write(() => client.mutation(api.admin.removeMap, { id: id as Id<'maps'> })); },
       featureCandidates: () => client.query(api.admin.featureCandidates, {}),
+      maps: () => client.query(api.admin.mapOverview, {}),
       feature: async (id, level) => { await write(() => client.mutation(api.admin.feature, { id: id as Id<'maps'>, level })); },
       pick: async (id, kind) => { await write(() => client.mutation(api.admin.pick, { id: id as Id<'maps'>, kind })); },
     },

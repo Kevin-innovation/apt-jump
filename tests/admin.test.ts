@@ -40,6 +40,7 @@ const calls = (as: As, id: Id<'users'>) => [
   () => as.query(api.admin.members, { search: 'runner', paginationOpts: page }),
   () => as.query(api.admin.memberDetail, { id }),
   () => as.query(api.admin.logs, { paginationOpts: page }),
+  () => as.query(api.admin.mapOverview, {}),
   () => as.mutation(api.admin.resetPassword, { id, password: 'new-password' }),
   () => as.mutation(api.admin.setSuspended, { id, suspended: true }),
   () => as.mutation(api.admin.revokeSessions, { id }),
@@ -86,6 +87,24 @@ describe('the admin page', () => {
     expect(trends.recent).toEqual([expect.objectContaining({ nickname: '에이', status: 'open' })]);
   });
 
+  it('shows the maps: counts, the makers and every map with what the table sorts by', async () => {
+    const { t, join } = setup();
+    const admin = await join('kvkvkv', '운영자');
+    const a = await join('runner_a', '에이');
+    await t.run(async (ctx) => {
+      const bodyId = await ctx.db.insert('mapBodies', { json: '{}' });
+      const now = Date.now();
+      const m = await ctx.db.insert('maps', { ownerId: a.id, title: '연습', segments: 3, bodyId, updatedAt: now, rateAttempts: 10, rateCompletions: 4, likes: 2, hint: '길게', featured: 1 });
+      await ctx.db.insert('makerStats', { userId: a.id, firsts: 0, hearts: 2, points: 120 });
+      await ctx.db.insert('mapWeeks', { week: (await import('../src/week')).weekKey(now), mapId: m, starts: 7 });
+    });
+    const o = await admin.as.query(api.admin.mapOverview, {});
+    expect(o).toMatchObject({ total: 1, today: 1, week: 1, weekStarts: 7, starts: 10, clears: 4, makers: 1, hinted: 1, featured: 1, reported: 0 });
+    expect(o.days).toHaveLength(14);
+    expect(o.days[13]!.maps).toBe(1);
+    expect(o.maps).toEqual([expect.objectContaining({ title: '연습', author: '에이', week: 7, starts: 10, clears: 4, likes: 2, hint: true, featured: 1, pick: null })]);
+    expect(o.top).toEqual([expect.objectContaining({ nickname: '에이', maps: 1, points: 120, hearts: 2, starts: 10 })]);
+  });
   it('gives and takes coins, never below zero, and takes a costume back with or without a refund', async () => {
     const { join } = setup();
     const admin = await join('kvkvkv', '운영자');

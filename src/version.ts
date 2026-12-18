@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.24.0', date: '2026-12-18', title: '관리자: 맵 탭',
+    notes: [
+      '관리자 페이지를 「회원」 · 「맵」 탭으로 나눴어요',
+      '맵 탭: 공유 맵 · 새 맵 · 제작자 · 맵 플레이 · 완주율 · 힌트 · 추천 수와 오늘의 맵 · 주간 도전, 하루 새 맵 그래프, 제작자 순위, 신고된 맵',
+      '맵 표: 이번 주 · 플레이 · 완주율 · 하트 · 신고로 정렬하고 검색하며, 추천 · 명예 · 해제 · 오늘 · 주간 버튼이 줄마다 같은 자리에 있어요',
+    ],
+  },
+  {
     version: '3.23.3', date: '2026-12-18', title: '유저 맵 빠르게 열기',
     notes: [
       '「유저 맵」은 첫 페이지만 먼저 불러와 바로 열려요. 「다음」을 누르면 그 페이지에 필요한 만큼만 불러오고, 페이지가 꽉 찬 다음에 넘어가요',
