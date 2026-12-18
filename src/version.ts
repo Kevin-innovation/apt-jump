@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.9', date: '2026-12-18', title: '달린 시간 크게 · 예전 완주도 체크',
+    notes: [
+      '결승선이 있는 맵을 달릴 때 지금까지 달린 시간(초)이 화면 위 가운데에 크게 보여요',
+      '3.18 이전에 완주한 맵도 카드 오른쪽 위에 ✓ 완주 뱃지가 붙어요',
+    ],
+  },
+  {
     version: '3.22.8', date: '2026-12-18', title: '주간 플레이 표시',
     notes: [
       '맵 카드의 「주」를 「주간▶」로 바꿔 이번 주 플레이 수임을 알기 쉽게 했어요',

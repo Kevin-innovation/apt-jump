@@ -522,7 +522,10 @@ async function mostStarted(ctx: QueryCtx): Promise<{ bestIds: Id<'maps'>[]; hotI
 async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
   const { holder: _, ...record } = await fastest(ctx, m);
   const liked = !!me && !!(await ctx.db.query('mapLikes').withIndex('by_map_user', (q) => q.eq('mapId', m._id).eq('userId', me as Id<'users'>)).unique());
-  const row = me ? await playRow(ctx, m._id, me as Id<'users'>) : null, played = !!row;
+  const found = me ? await playRow(ctx, m._id, me as Id<'users'>) : null;
+  // Clears from before 3.18 left no best in mapPlays: a finish time of one's own on the map counts as a clear.
+  const cleared = !!me && (found?.best ?? 0) < 100 && !!(await ctx.db.query('mapTimes').withIndex('by_map_body', (q) => q.eq('mapId', m._id)).filter((q) => q.eq(q.field('userId'), me)).first());
+  const row = cleared ? { ...found, attempts: Math.max(1, found?.attempts ?? 0), best: 100 } : found, played = !!row;
   const week = await ctx.db.query('mapWeeks').withIndex('by_week_map', (q) => q.eq('week', weekKey(Date.now())).eq('mapId', m._id)).unique();
   return {
     id: m._id, title: m.title, segments: m.segments, updatedAt: m.updatedAt, createdAt: m._creationTime, mine: m.ownerId === me, plays: m.plays ?? 0, rateAttempts: m.rateAttempts ?? 0, rateCompletions: m.rateCompletions ?? 0,

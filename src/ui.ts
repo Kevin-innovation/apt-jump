@@ -272,6 +272,9 @@ export class UI {
     this.text('dist', `${Math.floor(g.distance / 10) * 10}m`);
     this.text('coins', String(g.coins));
     this.text('lv', g.progress === null ? (g.gear > 1 ? `기어 ${g.gear} · 속도 ${g.level}` : `속도 ${g.level}`) : `${Math.floor(g.progress * 100)}%`);
+    // A map with a finish: the clock, big at the top centre, since time is what the board ranks.
+    this.hidden('run-time', endless);
+    if (!endless) this.el('run-time').firstChild!.nodeValue = (Math.floor(g.time * 100) / 100).toFixed(2);
     const bestRow = this.el('best').parentElement!;
     if (bestRow.hidden !== (g.progress !== null)) bestRow.hidden = g.progress !== null;
     this.el('air').classList.toggle('ready', canAirJump(g.player));
