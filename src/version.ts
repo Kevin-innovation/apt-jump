@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.23.2', date: '2026-12-18', title: '유저 맵 한 번에 불러오기',
+    notes: [
+      '「유저 맵」을 누르면 언제나 「공유 맵」부터 보여요',
+      '맵 목록을 다 불러올 때까지 로딩 표시를 보여 주고, 다 불러오면 모든 페이지가 꽉 찬 채로 열려요. 다음 페이지에 카드 두어 개만 보이던 문제를 고쳤어요',
+      '카드의 ▶ · ⚑ · 주간 · ★ 숫자가 숫자 길이와 상관없이 모든 카드에서 같은 자리에 줄 맞춰 보여요',
+    ],
+  },
+  {
     version: '3.23.1', date: '2026-12-18', title: '힌트 버튼 모든 카드에',
     notes: [
       '「힌트」 버튼이 모든 맵 카드에 보여요. 힌트가 있으면 밝은 색, 없으면 회색으로 깜빡여요 (제작자님, 힌트를 남겨 주세요!)',

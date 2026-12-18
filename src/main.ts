@@ -458,7 +458,8 @@ function act(a: Act): void {
       break;
     case 'resume': resume(); break;
     case 'home': if (phase === 'title') title(); else leave(); break;
-    case 'maps': openMaps(); break;
+    // From the title, always the shared maps first.
+    case 'maps': openMaps(); mapScreen.tab('shared'); break;
     case 'ranking': {
       // After a run of a shared map, its own board instead of the weekly one.
       const board = phase === 'result' && mode.kind === 'map' ? mode.shared ?? mode.share?.sharedId ?? undefined : undefined;
