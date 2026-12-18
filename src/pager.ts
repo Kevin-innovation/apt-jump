@@ -73,11 +73,20 @@ export class Pager {
   }
 
   private async go(step: number): Promise<void> {
-    // Past the last page with more to fetch: fetch it, then turn to it.
-    if (step > 0 && this.page === this.starts.length - 1 && this.more) {
-      const at = this.page, more = this.more;
+    // Turning to the last page read while there is more: read on until that page is full (another page begins after
+    // it) or nothing is left, then turn. Only the page asked for is read, and it never shows half its items.
+    if (step > 0 && this.more && this.page + 1 >= this.starts.length - 1) {
+      const at = this.page;
       this.next.disabled = true;
-      try { await more(); } finally {
+      this.label.textContent = '불러오는 중…';
+      try {
+        for (let had = -1; at + 1 >= this.starts.length - 1 && this.items.length !== had;) {
+          const more: (() => Promise<void>) | null = this.more;
+          if (!more) break;
+          had = this.items.length;
+          await more();
+        }
+      } finally {
         if (this.page === at && at + 1 < this.starts.length) this.page++;
         this.show();
       }
