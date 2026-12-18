@@ -1185,3 +1185,14 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #maps #shared-list .card .card-hint.empty { animation: hint-blink 1.2s steps(2, jump-none) infinite; }
 @keyframes hint-blink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #maps #shared-list .card .card-hint.empty { animation: none; } }
+
+/* The counts in fixed columns: each mark starts at the same place on every card, however long its number. */
+#maps #shared-list .card .map-stats > .counts { display: grid; grid-template-columns: 4.4em 3.6em 6.2em 2.6em auto; gap: 0; }
+#maps #shared-list .card .map-stats > .counts > span { overflow: hidden; white-space: nowrap; }
+/* The list's spinner, centred where the cards go while all of them load. */
+#shared-list > .list-loading { grid-column: 1 / -1; display: grid; justify-items: center; gap: 12px; padding: 40px 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .list-loading .boot-spin i { animation: boot-step .8s steps(1, end) infinite; }
+  .list-loading .boot-spin i:nth-child(2) { animation-delay: .2s; } .list-loading .boot-spin i:nth-child(3) { animation-delay: .4s; } .list-loading .boot-spin i:nth-child(4) { animation-delay: .6s; }
+}
+#maps #shared-list .card .map-stats > .counts { grid-template-columns: 3.7em 2.9em 5.3em 2.5em auto; justify-items: start; text-align: left; }

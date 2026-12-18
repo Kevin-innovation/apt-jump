@@ -20,7 +20,6 @@ const num = (n: number) => n.toLocaleString('ko-KR');
 /** Maps on a page of the shared list, in two columns: headings don't count. */
 const MAPS_PER_PAGE = 10;
 /** The latest view reads this many newest maps before showing: the first page full and the next one ready. */
-const FEED_FIRST = 16;
 const CARD_BATCH = 20;
 const emptyLatest = () => ({
   loaded: [] as SharedMapInfo[], featured: [] as SharedMapInfo[], best: new Set<string>(), hot: new Set<string>(),
@@ -49,6 +48,16 @@ const NEW_FOR = 24 * 3_600_000;
 /** How often the title looks for a newly shared map. */
 const NEW_CHECK = 60_000;
 const note = (text: string) => { const p = document.createElement('p'); p.className = 'keys'; p.textContent = text; return p; };
+/** While the whole list loads: a spinner where the cards go, so a page never shows half its cards. */
+const loading = () => {
+  const p = note('불러오는 중입니다.'), spin = document.createElement('span');
+  p.classList.add('list-loading');
+  spin.className = 'boot-spin';
+  spin.setAttribute('aria-hidden', 'true');
+  spin.append(...Array.from({ length: 4 }, () => document.createElement('i')));
+  p.prepend(spin);
+  return p;
+};
 
 /** A scoreboard over a ranking whose first place is shared, naming everyone on it. Null otherwise. */
 function tieBoard(top: readonly { rank: number; nickname: string }[], record: string): HTMLElement | null {
@@ -107,7 +116,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
     ['starts', `▶${num(started)}`, `플레이 ${num(started)}번`],
     ['done', `⚑${num(done)}`, `완주 ${num(done)}번`],
   ];
-  if (m.weekStarts) parts.push(['week', `주간▶${num(m.weekStarts)}`, `이번 주 플레이 ${num(m.weekStarts)}번`]);
+  parts.push(['week', `주간▶${num(m.weekStarts ?? 0)}`, `이번 주 플레이 ${num(m.weekStarts ?? 0)}번`]);
   // Stars: what a first clear pays, and so how hard the map is (the finishers' vote once three have voted).
   parts.push(['stars', `★${m.stars ?? 1}`, `처음 완주하면 별 ${m.stars ?? 1}개를 받아요 (난이도 불꽃${(m.votes ?? 0) >= 3 ? ` · 완주자 ${m.votes}명 투표` : ' · 완주율로 정함'})`]);
   // Hidden coins: filled for each one the player holds.
@@ -793,12 +802,13 @@ export class OnlineScreens {
     const ticket = ++this.mapTicket;
     // The latest view has this week's most played over the newest maps; every view is shown a page at a time, and
     // turning past the last page read fetches more.
-    this.sharedPages.set([note('불러오는 중입니다.')]);
+    this.sharedPages.set([loading()]);
     if (this.finding) { await this.found(ticket); return; }
     if (this.order !== 'new') { this.sharedItems = []; await this.page(null, ticket); return; }
     this.latest = emptyLatest();
     try {
-      await this.fill(ticket, FEED_FIRST);
+      // Every map read before any is shown: all the pages come up at once, each full.
+      await this.fill(ticket, Infinity);
       if (ticket === this.mapTicket) this.showLatest(false);
     } catch (e) {
       if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]);
@@ -880,6 +890,12 @@ export class OnlineScreens {
     try {
       const r = await this.online!.listMaps(this.order, cursor);
       if (ticket !== this.mapTicket) return;
+      // Read on to the end before showing anything: all the pages come up at once, each full.
+      if (!r.isDone) {
+        this.sharedItems = [...this.sharedItems, ...r.page.map((m) => this.card(m))];
+        await this.page(r.continueCursor, ticket);
+        return;
+      }
       const items = [...this.sharedItems, ...r.page.map((m) => this.card(m))];
       // Each answer carries the leaders as they are now: cards already loaded follow it too.
       const best = new Set(r.bestIds ?? []), hot = new Set(r.hotIds ?? []);
@@ -888,13 +904,13 @@ export class OnlineScreens {
         if (id) markBadge(item, best.has(id) ? 'best' : hot.has(id) ? 'hot' : null);
       }
       this.sharedItems = items;
-      this.sharedPages.more = r.isDone ? null : () => this.page(r.continueCursor, ticket);
+      this.sharedPages.more = null;
       this.sharedPages.total = r.total ?? null;
       const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : this.order === 'liked' ? '아직 좋아요를 받은 맵이 없어요.' : '아직 공유된 맵이 없습니다.';
-      this.sharedPages.set(items.length ? items : [note(empty)], cursor !== null);
+      this.sharedPages.set(items.length ? items : [note(empty)]);
     } catch (e) {
       if (ticket !== this.mapTicket) return;
-      if (cursor === null) this.sharedPages.set([note(errorText(e))]); else this.tell(errorText(e));
+      this.sharedPages.set([note(errorText(e))]);
     }
   }
 
