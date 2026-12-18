@@ -300,12 +300,24 @@ export class AdminScreen {
       $('admin-chart-plays').replaceChildren(dayChart(t.days, (d) => d.plays, '판'));
       $('admin-chart-players').replaceChildren(dayChart(t.days, (d) => d.players, '명'));
       $('admin-chart-signups').replaceChildren(dayChart(t.days, (d) => d.signups, '명'));
-      $('admin-recent').replaceChildren(...t.recent.map((r) => {
-        const li = el('li', `st-${r.status}`);
-        const who = el('button', 'linkish', r.nickname ?? '(닉네임 없음)') as HTMLButtonElement;
+      // Runs in a row by one player on one line: how many, how each ended, and the newest's time.
+      const groups: { userId: string; nickname: string | null; at: number; from: number; counts: Map<string, number> }[] = [];
+      for (const r of t.recent) {
+        const last = groups[groups.length - 1];
+        if (last && last.userId === r.userId) { last.from = r.at; last.counts.set(r.status, (last.counts.get(r.status) ?? 0) + 1); continue; }
+        groups.push({ userId: r.userId, nickname: r.nickname, at: r.at, from: r.at, counts: new Map([[r.status, 1]]) });
+      }
+      $('admin-recent').replaceChildren(...groups.map((g) => {
+        const n = [...g.counts.values()].reduce((a, b) => a + b, 0);
+        const li = el('li', `st-${g.counts.size === 1 ? [...g.counts.keys()][0] : 'mixed'}`);
+        const who = el('button', 'linkish', `${g.nickname ?? '(닉네임 없음)'}${n > 1 ? ` ×${n}` : ''}`) as HTMLButtonElement;
         who.type = 'button';
-        who.addEventListener('click', () => void this.detail(r.userId));
-        li.append(who, el('span', 'tag', STATUS[r.status] ?? r.status), el('small', '', ago(r.at)));
+        who.addEventListener('click', () => void this.detail(g.userId));
+        const tags = el('span', 'tags');
+        for (const [st, c] of g.counts) { const tag = el('span', `tag st-${st}`, c > 1 ? `${STATUS[st] ?? st} ${c}` : STATUS[st] ?? st); tags.append(tag); }
+        const time = el('small', '', ago(g.at));
+        time.title = n > 1 ? `${when(g.from)} ~ ${when(g.at)}` : when(g.at);
+        li.append(who, tags, time);
         return li;
       }));
       if (!t.recent.length) $('admin-recent').append(el('li', 'admin-muted', '아직 없어요.'));
