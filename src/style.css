@@ -1247,3 +1247,10 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #admin #admin-map-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 #admin #admin-map-kpis > div:nth-last-child(-n + 2) { grid-column: span 2; }
 #admin #admin-map-kpis > div:nth-last-child(-n + 2) b { font-size: 15px; line-height: 22px; }
+/* A player's runs in a row on one line: a tag for each way they ended, with its count. */
+#admin #admin-recent li { grid-template-columns: minmax(0, 1fr) auto 64px; }
+#admin #admin-recent li > small { text-align: right; }
+#admin #admin-recent .tags { display: flex; gap: 3px; }
+#admin .tag.st-done { background: #1f4a35; color: #9ff0bb; }
+#admin .tag.st-rejected { background: #4a1f2c; color: #ffb3c0; }
+#admin .tag.st-open, #admin .tag.st-claimed { background: #4a3f1f; color: #ffe3a0; }

@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.24.1', date: '2026-12-18', title: '관리자: 최근 플레이 묶기',
+    notes: [
+      '관리자 「최근 플레이」에서 같은 플레이어가 이어서 한 판을 한 줄로 묶어요 (예: Kevin ×6 · 등록 6)',
+    ],
+  },
+  {
     version: '3.24.0', date: '2026-12-18', title: '관리자: 맵 탭',
     notes: [
       '관리자 페이지를 「회원」 · 「맵」 탭으로 나눴어요',

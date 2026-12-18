@@ -140,7 +140,7 @@ const recentShape = v.object({ at: v.number(), nickname: v.union(v.null(), v.str
 
 /**
  * The last 14 days, oldest first: plays started, sign-ups, players with a verified run, the day's best score. And
- * the 30 newest ranked runs, with how each ended.
+ * the 80 newest ranked runs, with how each ended (the page puts one player's runs in a row on one line).
  */
 export const trends = query({
   args: {},
@@ -160,7 +160,7 @@ export const trends = query({
       if (++read >= COUNT_CAP) break;
     }
     const recent = [];
-    for (const r of await ctx.db.query('runs').order('desc').take(30)) {
+    for (const r of await ctx.db.query('runs').order('desc').take(80)) {
       const u = await ctx.db.get(r.userId);
       recent.push({ at: r.startedAt, nickname: u?.nickname ?? null, userId: r.userId, status: r.status });
     }
