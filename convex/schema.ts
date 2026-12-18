@@ -64,6 +64,8 @@ export default defineSchema({
     secrets: v.optional(v.number()), starSum: v.optional(v.number()), starVotes: v.optional(v.number()),
     // 3.19.0: chosen by the admin, 1 추천 or 2 명예 (absent or 0: neither), and when.
     featured: v.optional(v.number()), featuredAt: v.optional(v.number()),
+    // 3.22.11: the maker's hint for players, one or two short lines (absent: none).
+    hint: v.optional(v.string()),
   }).index('by_owner', ['ownerId']).index('by_featured', ['featuredAt']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
   // 3.19.0: the map of the day ('day:2026-12-17') and the week's challenge ('week:2026-W51'), and who has cleared each.

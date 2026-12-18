@@ -157,6 +157,7 @@ export function connect(url: string): Online {
     shareStart: (json, mapId) => write(() => client.mutation(api.maps.shareStart, { json, version: SIM_VERSION, ...(mapId ? { mapId } : {}) })),
     shareFinish: (runId, replay) => write(() => client.action(api.maps.shareFinish, { runId: runId as Id<'mapShares'>, replay })),
     renameMap: (id, title) => write(() => client.mutation(api.maps.rename, { id: id as Id<'maps'>, title })),
+    setMapHint: (id, hint) => write(() => client.mutation(api.maps.setHint, { id: id as Id<'maps'>, hint })),
     removeMap: async (id) => { await write(() => client.mutation(api.maps.remove, { id: id as Id<'maps'> })); },
     findMaps: async (text, tier, limit) => ({ ...(await client.query(api.maps.find, { text, limit, ...(tier ? { tier } : {}) })), isDone: true, continueCursor: '' }),
     myMaps: () => client.query(api.maps.mine, {}),

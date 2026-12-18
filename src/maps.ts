@@ -54,9 +54,14 @@ const whole = (v: unknown, [a, b]: readonly [number, number]): v is number => ty
 
 /** Drops control and direction-override characters; the text is only ever shown as text. */
 export function cleanTitle(v: string): string {
+  return cleanText(v, LIMITS.title);
+}
+
+/** One line of text without hidden or control characters, trimmed and cut to max characters. */
+export function cleanText(v: string, max: number): string {
   const hidden = (c: number) => c < 0x20 || (c >= 0x7f && c <= 0x9f) || (c >= 0x200b && c <= 0x200f)
     || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) || c === 0xfeff;
-  return [...v].filter((ch) => !hidden(ch.codePointAt(0)!)).join('').trim().slice(0, LIMITS.title);
+  return [...v].filter((ch) => !hidden(ch.codePointAt(0)!)).join('').trim().slice(0, max);
 }
 
 /** Checks the shape of untrusted data and copies only what is known. Null with problems when it can't be a map. */

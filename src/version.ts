@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.23.0', date: '2026-12-18', title: '맵 힌트',
+    notes: [
+      '유저 맵 카드의 하트 왼쪽에 「힌트」 버튼이 생겼어요. 누르면 제작자가 남긴 한두 줄 힌트가 팝업으로 열려요',
+      '내 맵 카드에서 「힌트」를 누르면 힌트를 쓰거나 고칠 수 있어요 (두 줄, 100자까지). 비우고 저장하면 지워져요',
+    ],
+  },
+  {
     version: '3.22.10', date: '2026-12-18', title: '1~3위도 이름 색 그대로',
     notes: [
       '순위표 1~3위 줄에서 상점에서 산 이름 색이 금 · 은 · 동 색에 덮이던 것을 고쳤어요',

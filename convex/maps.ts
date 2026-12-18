@@ -6,7 +6,7 @@ import { dayKey } from '../src/daily';
 import { mapTier, type MapTier } from '../src/maptier';
 import { timeOf, verifyMapReplay } from '../src/mapreplay';
 import { gradeOf, MAKER_POINTS } from '../src/maker';
-import { cleanTitle, LIMITS, parseMap, secretCount, serializeMap, type GameMap } from '../src/maps';
+import { cleanText, cleanTitle, LIMITS, parseMap, secretCount, serializeMap, type GameMap } from '../src/maps';
 import { MAX_REPLAY, SIM_VERSION } from '../src/replay';
 import { weekKey, weekStart } from '../src/week';
 import { internal } from './_generated/api';
@@ -225,6 +225,19 @@ export const rename = mutation({
     if (Date.now() - (m.renamedAt ?? 0) < MIN_UPDATE_GAP) throw new ConvexError('잠시 뒤 다시 시도해 주세요.');
     await ctx.db.patch(args.id, { title, renamedAt: Date.now() });
     return title;
+  },
+});
+
+/** The owner's hint for players: up to two lines of 100 characters in all; empty takes it away. */
+export const setHint = mutation({
+  args: { id: v.id('maps'), hint: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    await own(ctx, args.id);
+    if (args.hint.length > 400) throw new ConvexError('힌트가 너무 깁니다.');
+    const hint = args.hint.split('\n').map((l) => cleanText(l, 100)).filter(Boolean).slice(0, 2).join('\n').slice(0, 100);
+    await ctx.db.patch(args.id, { hint: hint || undefined });
+    return hint;
   },
 });
 
@@ -533,6 +546,7 @@ async function listed(ctx: QueryCtx, m: Doc<'maps'>, me: string | null) {
     author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)',
     weekStarts: week?.starts ?? 0, likes: m.likes ?? 0, liked, played,
     secrets: m.secrets ?? 0, stars: mapStars(m), votes: m.starVotes ?? 0, featured: m.featured ?? 0,
+    ...(m.hint ? { hint: m.hint } : {}),
     ...(row ? { my: { attempts: row.attempts ?? 0, best: row.best ?? 0, coins: row.coins ?? 0, vote: row.vote ?? 0 } } : {}),
     ...record,
   };

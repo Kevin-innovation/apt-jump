@@ -399,6 +399,13 @@
     <header><div id="profile-head" class="profile-head"></div><button type="button" id="profile-close" aria-label="닫기">✕</button></header>
     <div id="profile-body" class="profile-body"></div>
   </dialog>
+  <dialog id="map-hint" class="notice-pop" aria-labelledby="map-hint-head">
+    <header><h2 id="map-hint-head">힌트</h2><button type="button" id="map-hint-close" aria-label="닫기">✕</button></header>
+    <div class="map-hint-body">
+      <p id="map-hint-text"></p>
+      <form id="map-hint-form" hidden><label for="map-hint-input">플레이어에게 보여 줄 힌트 (두 줄, 100자까지)</label><textarea id="map-hint-input" rows="2" maxlength="100"></textarea><button type="submit">저장</button></form>
+    </div>
+  </dialog>
   <dialog id="maker-guide" class="notice-pop" aria-labelledby="maker-guide-head">
     <header><h2 id="maker-guide-head">제작 등급 안내</h2><button type="button" id="maker-guide-close" aria-label="닫기">✕</button></header>
     <div id="maker-guide-body" class="maker-guide"></div>
