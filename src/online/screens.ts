@@ -107,7 +107,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
     ['starts', `▶${num(started)}`, `플레이 ${num(started)}번`],
     ['done', `⚑${num(done)}`, `완주 ${num(done)}번`],
   ];
-  if (m.weekStarts) parts.push(['week', `주${num(m.weekStarts)}`, `이번 주 플레이 ${num(m.weekStarts)}번`]);
+  if (m.weekStarts) parts.push(['week', `주간▶${num(m.weekStarts)}`, `이번 주 플레이 ${num(m.weekStarts)}번`]);
   // Stars: what a first clear pays, and so how hard the map is (the finishers' vote once three have voted).
   parts.push(['stars', `★${m.stars ?? 1}`, `처음 완주하면 별 ${m.stars ?? 1}개를 받아요 (난이도 불꽃${(m.votes ?? 0) >= 3 ? ` · 완주자 ${m.votes}명 투표` : ' · 완주율로 정함'})`]);
   // Hidden coins: filled for each one the player holds.
