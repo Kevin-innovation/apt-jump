@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.23.1', date: '2026-12-18', title: '힌트 버튼 모든 카드에',
+    notes: [
+      '「힌트」 버튼이 모든 맵 카드에 보여요. 힌트가 있으면 밝은 색, 없으면 회색으로 깜빡여요 (제작자님, 힌트를 남겨 주세요!)',
+    ],
+  },
+  {
     version: '3.23.0', date: '2026-12-18', title: '맵 힌트',
     notes: [
       '유저 맵 카드의 하트 왼쪽에 「힌트」 버튼이 생겼어요. 누르면 제작자가 남긴 한두 줄 힌트가 팝업으로 열려요',
