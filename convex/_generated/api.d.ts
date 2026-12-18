@@ -11,6 +11,7 @@
 import type * as achievements from "../achievements.js";
 import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
+import type * as curation from "../curation.js";
 import type * as daily from "../daily.js";
 import type * as maps from "../maps.js";
 import type * as maptimes from "../maptimes.js";
@@ -21,6 +22,7 @@ import type * as profiles from "../profiles.js";
 import type * as ranking from "../ranking.js";
 import type * as rewards from "../rewards.js";
 import type * as shop from "../shop.js";
+import type * as signals from "../signals.js";
 import type * as stats from "../stats.js";
 import type * as users from "../users.js";
 
@@ -35,10 +37,12 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   auth: typeof auth;
   daily: typeof daily;
+  curation: typeof curation;
   maps: typeof maps;
   maptimes: typeof maptimes;
   notifications: typeof notifications;
   picks: typeof picks;
+  signals: typeof signals;
   crons: typeof crons;
   profiles: typeof profiles;
   ranking: typeof ranking;

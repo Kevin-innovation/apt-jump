@@ -314,7 +314,12 @@ export const report = mutation({
     const { userId, map } = await others(ctx, id);
     if (await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', id).eq('userId', userId)).unique()) return null;
     await ctx.db.insert('mapReports', { mapId: id, userId, reason });
-    await ctx.db.patch(id, { reports: (map.reports ?? 0) + 1 });
+    const reports = (map.reports ?? 0) + 1;
+    // Three players or more, and a fifth of those who played it: out of the lists until the admin looks.
+    const players = (await ctx.db.query('mapPlays').withIndex('by_map_user', (q) => q.eq('mapId', id)).take(500)).length;
+    const hide = !map.hidden && reports >= HIDE_REPORTS && reports >= players * 0.2;
+    await ctx.db.patch(id, { reports, ...(hide ? { hidden: true } : {}) });
+    if (hide) await notify(ctx, map.ownerId, 'hidden', () => `내 맵 「${map.title}」에 신고가 쌓여 확인하는 동안 목록에서 잠시 내려갔어요`);
     return null;
   },
 });
@@ -331,10 +336,13 @@ export async function playRow(ctx: QueryCtx, mapId: Id<'maps'>, userId: Id<'user
 /** Counts a run the player starts on the map (and so notes that they have played it). */
 export async function notePlay(ctx: MutationCtx, mapId: Id<'maps'>, userId: Id<'users'>): Promise<void> {
   const row = await playRow(ctx, mapId, userId);
-  if (row) await ctx.db.patch(row._id, { attempts: (row.attempts ?? 0) + 1 });
-  else await ctx.db.insert('mapPlays', { mapId, userId, attempts: 1 });
+  const lastAt = Date.now();
+  if (row) await ctx.db.patch(row._id, { attempts: (row.attempts ?? 0) + 1, lastAt });
+  else await ctx.db.insert('mapPlays', { mapId, userId, attempts: 1, lastAt });
 }
 
+/** Reports (from different players) that take a map out of the lists until the admin looks. */
+export const HIDE_REPORTS = 3;
 /** Votes a map needs before its stars are its players' average. */
 export const STAR_VOTES = 3;
 /** Stars a map gives for a first clear: its players' average once enough have voted, else by how hard it has proved. */
@@ -560,7 +568,7 @@ export const cards = query({
     const found = await Promise.all(args.ids.slice(0, PAGE).map(async (raw) => {
       const id = ctx.db.normalizeId('maps', raw);
       const m = id && (await ctx.db.get(id));
-      return m ? listed(ctx, m, me) : null;
+      return m && !m.hidden ? listed(ctx, m, me) : null;
     }));
     return found.filter((m) => m !== null);
   },
@@ -581,7 +589,7 @@ export const list = query({
       r = { ...w, page: maps.filter((m) => m !== null) };
     } else if (args.order === 'liked') r = await ctx.db.query('maps').withIndex('by_likes').order('desc').paginate(opts);
     else r = await ctx.db.query('maps').withIndex('by_updated').order(args.order === 'new' ? 'desc' : 'asc').paginate(opts);
-    const page = await Promise.all(r.page.map((m) => listed(ctx, m, me)));
+    const page = await Promise.all(r.page.filter((m) => !m.hidden).map((m) => listed(ctx, m, me)));
     // How many the whole list holds, so the page count is known before every page is read: every shared map, or for
     // popular the maps started that week (capped, and counting any taken down since).
     const total = args.order !== 'popular' ? await sharedMaps(ctx)
@@ -668,7 +676,7 @@ export const find = query({
     const limit = Math.max(1, Math.min(FOUND_MAX, Math.floor(args.limit ?? FOUND) || FOUND));
     let more = false;
     for (const m of await ctx.db.query('maps').withIndex('by_updated').order('desc').take(LEADER_MAPS)) {
-      if (tier && mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0) !== tier) continue;
+      if (m.hidden || (tier && mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0) !== tier)) continue;
       if (text) {
         if (!makers.has(m.ownerId)) makers.set(m.ownerId, ((await ctx.db.get(m.ownerId))?.nickname ?? '').toLowerCase());
         if (!m.title.toLowerCase().includes(text) && !makers.get(m.ownerId)!.includes(text)) continue;

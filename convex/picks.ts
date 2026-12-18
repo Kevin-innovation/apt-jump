@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 import { dayKey } from '../src/daily';
-import { mapTier } from '../src/maptier';
+import { choosePick } from './signals';
 import { weekKey } from '../src/week';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
@@ -12,8 +12,7 @@ import { MAKER_POINTS } from '../src/maker';
 export const PICK_COINS = { day: 300, week: 1500 } as const;
 export type PickKind = keyof typeof PICK_COINS;
 export const PICK_NAMES: Record<PickKind, string> = { day: '오늘의 맵', week: '이번 주 도전 맵' };
-/** Maps looked at when choosing. */
-const POOL = 300;
+const DAY = 86_400_000;
 
 export const pickKey = (kind: PickKind, now: number) => kind === 'day' ? `day:${dayKey(now)}` : `week:${weekKey(now)}`;
 
@@ -21,22 +20,18 @@ export async function pickOf(ctx: QueryCtx, key: string): Promise<Id<'maps'> | n
   return (await ctx.db.query('mapPicks').withIndex('by_key', (q) => q.eq('key', key)).first())?.mapId ?? null;
 }
 
-/**
- * Chooses the map of the day (one players finish: easy or middling, a featured one first) or the week's challenge
- * (a hard one that someone has finished), from the key alone among the maps there are now.
- */
-async function choose(ctx: MutationCtx, kind: PickKind, key: string): Promise<Id<'maps'> | null> {
-  const maps = await ctx.db.query('maps').withIndex('by_rateAttempts').order('desc').take(POOL);
-  const tier = (m: Doc<'maps'>) => mapTier(m.rateAttempts ?? 0, m.rateCompletions ?? 0);
-  const done = maps.filter((m) => (m.rateCompletions ?? 0) > 0);
-  const want = kind === 'day'
-    ? done.filter((m) => (m.featured ?? 0) > 0 || tier(m) === 'easy' || tier(m) === 'mid')
-    : done.filter((m) => tier(m) === 'hard' || tier(m) === 'brutal');
-  const from = want.length ? want : done.length ? done : maps;
-  if (!from.length) return null;
-  let h = 0;
-  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return from[h % from.length]!._id;
+/** Maps and makers chosen lately, for the kind: the map of the day's last 30 days (makers 7), the week's last 8 weeks. */
+async function lately(ctx: MutationCtx, kind: PickKind, now: number): Promise<{ maps: Set<string>; makers: Set<string> }> {
+  const maps = new Set<string>(), makers = new Set<string>();
+  const n = kind === 'day' ? 30 : 8, step = kind === 'day' ? DAY : 7 * DAY, makerSpan = kind === 'day' ? 7 : 4;
+  for (let i = 1; i <= n; i++) {
+    const id = await pickOf(ctx, pickKey(kind, now - i * step));
+    if (!id) continue;
+    maps.add(id);
+    const m = i <= makerSpan ? await ctx.db.get(id) : null;
+    if (m) makers.add(m.ownerId);
+  }
+  return { maps, makers };
 }
 
 export async function setPick(ctx: MutationCtx, key: string, mapId: Id<'maps'>): Promise<void> {
@@ -60,7 +55,8 @@ export const pickNow = internalMutation({
       const had = await pickOf(ctx, key);
       // One taken down since is chosen again.
       if (had && (await ctx.db.get(had))) continue;
-      const id = await choose(ctx, kind, key);
+      const recent = await lately(ctx, kind, now);
+      const id = await choosePick(ctx, kind, now, recent.maps, recent.makers);
       if (id) await setPick(ctx, key, id);
     }
     return null;

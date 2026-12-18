@@ -29,7 +29,10 @@ export type MapOrder = 'new' | 'old' | 'popular' | 'liked';
 export type MapTierName = 'new' | 'easy' | 'mid' | 'hard' | 'brutal';
 export interface MapSocial { likes: number; liked: boolean; reported: boolean; played: boolean; mine: boolean }
 export type ReportReason = 'name' | 'impossible' | 'other';
-export interface ReportedMap { id: string; title: string; author: string; reports: number; likes: number; createdAt: number; /** Reports by reason. */ reasons: Record<string, number> }
+/** One award in the hall of fame; a maker's award has no map. */
+export interface HallRow { kind: string; period: string; title: string; maker: string; mapId: string | null; coins: number; at: number }
+export interface Hall { year: HallRow[]; month: HallRow[]; week: HallRow[] }
+export interface ReportedMap { id: string; title: string; author: string; reports: number; likes: number; createdAt: number; /** Out of the lists until the admin looks. */ hidden: boolean; /** Reports by reason. */ reasons: Record<string, number> }
 /** Players by how many shared maps they hold first place on. */
 export interface MapLeaders { maps: number; top: { rank: number; nickname: string; title?: string | null; badge?: string | null; costume?: string; deco?: string; firsts: number; mine: boolean }[]; mine: { rank: number; firsts: number } | null }
 export interface MapVersion { bodyId: string; title: string; sharedAt: number }
@@ -54,7 +57,7 @@ export interface AdminLogEntry { at: number; action: string; target: string; tar
 export interface AdminShop { coins: number; coinsEarned: number; owned: string[]; costume: string }
 export interface AdminMapRow {
   id: string; title: string; author: string; createdAt: number; updatedAt: number; segments: number; week: number; starts: number; clears: number;
-  likes: number; reports: number; featured: number; stars: number; hint: boolean; pick: 'day' | 'week' | null;
+  likes: number; reports: number; featured: number; stars: number; hint: boolean; hidden: boolean; pick: 'day' | 'week' | null;
 }
 export interface AdminMaker { userId: string; nickname: string; maps: number; points: number; grade: string; hearts: number; starts: number }
 export interface AdminMaps {
@@ -75,6 +78,7 @@ export interface AdminApi {
   revokeSessions(id: string): Promise<{ sessions: number }>;
   logs(cursor: string | null): Promise<{ page: AdminLogEntry[]; isDone: boolean; continueCursor: string }>;
   reportedMaps(): Promise<ReportedMap[]>;
+  unhide(id: string): Promise<void>;
   featureCandidates(): Promise<FeatureCandidate[]>;
   maps(): Promise<AdminMaps>;
   feature(id: string, level: number): Promise<void>;
@@ -142,6 +146,8 @@ export interface Online {
   mapProgress(runId: string, pct: number): Promise<{ best: number; attempts: number; record: boolean }>;
   /** Today's map and this week's challenge. */
   mapPicks(): Promise<MapPicks>;
+  /** The hall of fame: the year's, the month's and the last weeks' awards. */
+  hall(): Promise<Hall>;
   /** Stars (1 to 10) from a player who finished the map. */
   rateMap(id: string, stars: number): Promise<{ stars: number; votes: number }>;
   /** The current content's times, or an earlier one's. */

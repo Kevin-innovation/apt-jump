@@ -1212,7 +1212,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #admin .admin-side h3 small { font-weight: 400; color: var(--ad-mute); }
 #admin #admin-reports li { grid-template-columns: minmax(0, 1fr) auto; }
 #admin #admin-reports li > small { grid-column: 1; }
-#admin #admin-reports li > button { grid-column: 2; grid-row: 1 / span 2; }
+#admin #admin-reports li > .report-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
 #admin .admin-maplist { grid-area: list; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; }
 #admin-map-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 #admin-map-table th { position: sticky; top: 0; height: 28px; padding: 0 6px; font-size: 11px; font-weight: 700; color: var(--ad-mute); text-align: left; background: var(--ad-panel); border-bottom: 1px solid var(--ad-line); cursor: pointer; white-space: nowrap; }
@@ -1254,3 +1254,21 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #admin .tag.st-done { background: #1f4a35; color: #9ff0bb; }
 #admin .tag.st-rejected { background: #4a1f2c; color: #ffb3c0; }
 #admin .tag.st-open, #admin .tag.st-claimed { background: #4a3f1f; color: #ffe3a0; }
+/* 3.25.0 hall of fame: tabs by period, one row per award in fixed columns; how the picks are made in its own tab. */
+#hall .hall-body { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 0; min-width: 0; padding: 12px 14px 14px; }
+#hall .hall-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#hall .hall-tabs button { min-width: 0; padding: 0 2px; min-height: 34px; font: inherit; font-size: 14px; font-weight: 700; color: #cfc4ee; background: #2a2052; border: 2px solid #140c2e; cursor: pointer; }
+#hall .hall-tabs button[aria-selected='true'] { color: #140c2e; background: #ffd85a; }
+#hall .hall-list { display: grid; align-content: start; gap: 6px; margin: 0; padding: 0; list-style: none; overflow: hidden auto; min-height: 220px; }
+#hall .hall-list > li { display: grid; grid-template-columns: 104px minmax(0, 1fr) 76px; align-items: center; gap: 10px; padding: 8px 10px; background: #231a47; border: 1px solid #3a2c6a; }
+#hall .hall-kind { font-size: 12px; font-weight: 700; text-align: center; padding: 3px 4px; color: #140c2e; background: #ffd85a; }
+#hall .k-weekFeature { background: #ffd85a; } #hall .k-weekMaker { background: #7dfff0; }
+#hall .k-monthMap, #hall .k-monthMaker { background: #c49bff; } #hall .k-yearMap, #hall .k-yearMaker { background: #ff8a5c; }
+#hall .hall-what { display: grid; min-width: 0; font-size: 15px; color: #fff6e0; }
+#hall .hall-what small, #hall .hall-when { font-size: 12px; color: #b9addd; }
+#hall .hall-when { text-align: right; white-space: nowrap; }
+#hall .hall-list > li.hall-empty { display: block; text-align: center; color: #b9addd; }
+#hall .hall-list > li.hall-how { grid-template-columns: 104px minmax(0, 1fr); align-items: start; }
+@media (max-width: 480px) { #hall .hall-list > li { grid-template-columns: 84px minmax(0, 1fr) 64px; gap: 8px; padding: 8px; } #hall .hall-list > li.hall-how { grid-template-columns: 72px minmax(0, 1fr); } #hall .hall-kind { font-size: 11px; } }
+#hall .hall-how b { font-size: 13px; color: #ffd85a; }
+#hall .hall-how span { font-size: 13px; line-height: 1.5; color: #eee8ff; }

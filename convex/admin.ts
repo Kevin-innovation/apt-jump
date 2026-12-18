@@ -12,8 +12,8 @@ import { notify } from './notifications';
 import { takeDown } from './maps';
 import { weekCutoff } from './ranking';
 import { PICK_NAMES, pickKey, pickOf, setPick } from './picks';
-import { addMaker } from './stats';
-import { GRADES, gradeOf, MAKER_POINTS } from '../src/maker';
+import { applyFeature } from './curation';
+import { GRADES, gradeOf } from '../src/maker';
 
 /** The one admin: the account that owns this sign-in id in Convex Auth's username component. */
 export const ADMIN_USERNAME = 'kvkvkv';
@@ -333,7 +333,7 @@ export const logs = query({
 /** Shared maps players reported, the most reported first. */
 export const reportedMaps = query({
   args: {},
-  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), reports: v.number(), likes: v.number(), createdAt: v.number(), reasons: v.record(v.string(), v.number()) })),
+  returns: v.array(v.object({ id: v.id('maps'), title: v.string(), author: v.string(), reports: v.number(), likes: v.number(), createdAt: v.number(), hidden: v.boolean(), reasons: v.record(v.string(), v.number()) })),
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const maps = await ctx.db.query('maps').withIndex('by_reports', (q) => q.gt('reports', 0)).order('desc').take(30);
@@ -341,7 +341,7 @@ export const reportedMaps = query({
       // How many reports gave each reason.
       const reasons: Record<string, number> = {};
       for (const r of await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', m._id)).take(200)) reasons[r.reason ?? 'other'] = (reasons[r.reason ?? 'other'] ?? 0) + 1;
-      return { id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime, reasons };
+      return { id: m._id, title: m.title, author: (await ctx.db.get(m.ownerId))?.nickname ?? '(탈퇴)', reports: m.reports ?? 0, likes: m.likes ?? 0, createdAt: m._creationTime, hidden: !!m.hidden, reasons };
     }));
   },
 });
@@ -349,7 +349,7 @@ export const reportedMaps = query({
 const mapRowShape = v.object({
   id: v.id('maps'), title: v.string(), author: v.string(), createdAt: v.number(), updatedAt: v.number(), segments: v.number(),
   week: v.number(), starts: v.number(), clears: v.number(), likes: v.number(), reports: v.number(), featured: v.number(),
-  stars: v.number(), hint: v.boolean(), pick: v.union(v.literal('day'), v.literal('week'), v.null()),
+  stars: v.number(), hint: v.boolean(), hidden: v.boolean(), pick: v.union(v.literal('day'), v.literal('week'), v.null()),
 });
 const makerRowShape = v.object({ userId: v.id('users'), nickname: v.string(), maps: v.number(), points: v.number(), grade: v.string(), hearts: v.number(), starts: v.number() });
 
@@ -394,7 +394,7 @@ export const mapOverview = query({
       rows.push({
         id: m._id, title: m.title, author: names.get(m.ownerId)!, createdAt: m._creationTime, updatedAt: m.updatedAt, segments: m.segments,
         week: weekly.get(m._id) ?? 0, starts: m.rateAttempts ?? 0, clears: m.rateCompletions ?? 0, likes: m.likes ?? 0, reports: m.reports ?? 0,
-        featured: m.featured ?? 0, stars: m.starVotes && m.starVotes >= 3 ? Math.round((m.starSum ?? 0) / m.starVotes) : 0, hint: !!m.hint,
+        featured: m.featured ?? 0, stars: m.starVotes && m.starVotes >= 3 ? Math.round((m.starSum ?? 0) / m.starVotes) : 0, hint: !!m.hint, hidden: !!m.hidden,
         pick: m._id === dayPick ? 'day' as const : m._id === weekPick ? 'week' as const : null,
       });
       if (rows.length >= COUNT_CAP) break;
@@ -414,10 +414,6 @@ export const mapOverview = query({
     };
   },
 });
-
-/** Shop coins the maker gets when a map is made 추천 (1) and 명예 (2): each level pays once, the first time it is reached. */
-export const FEATURE_COINS = [0, 2000, 5000] as const;
-const FEATURE_NAMES = ['', '추천', '명예'] as const;
 
 /** Maps to choose from: the most started, and every featured one. */
 export const featureCandidates = query({
@@ -446,18 +442,9 @@ export const feature = mutation({
     if (level !== 0 && level !== 1 && level !== 2) throw new ConvexError('잘못된 단계입니다.');
     const m = await ctx.db.get(id);
     if (!m) throw new ConvexError('맵을 찾을 수 없습니다.');
-    const was = m.featured ?? 0;
-    await ctx.db.patch(id, level ? { featured: level, featuredAt: Date.now() } : { featured: 0, featuredAt: 0 });
     const owner = await ctx.db.get(m.ownerId);
-    if (!owner) return null;
-    await log(ctx, adminId, owner, 'feature', 0, { amount: level, note: m.title });
-    await addMaker(ctx, owner._id, { points: MAKER_POINTS.feature[level] - MAKER_POINTS.feature[was as 0 | 1 | 2] });
-    if (level > was) {
-      // Up from what it had: what the new level pays beyond the old one.
-      const pay = FEATURE_COINS[level] - FEATURE_COINS[was];
-      await ctx.db.patch(owner._id, { coins: (owner.coins ?? 0) + pay, coinsEarned: (owner.coinsEarned ?? 0) + pay });
-      await notify(ctx, owner._id, 'featured', () => `내 맵 「${m.title}」이(가) ${FEATURE_NAMES[level]} 맵이 됐어요! 코인 +${pay.toLocaleString('ko-KR')}`);
-    }
+    if (owner) await log(ctx, adminId, owner, 'feature', 0, { amount: level, note: m.title });
+    await applyFeature(ctx, m, level);
     return null;
   },
 });
@@ -474,6 +461,23 @@ export const pick = mutation({
     const owner = await ctx.db.get(m.ownerId);
     if (owner) await log(ctx, adminId, owner, 'pick', 0, { note: `${PICK_NAMES[kind]}: ${m.title}` });
     if (owner) await notify(ctx, owner._id, 'picked', () => `내 맵 「${m.title}」이(가) ${PICK_NAMES[kind]}으로 뽑혔어요!`);
+    return null;
+  },
+});
+
+/** Puts a map that reports took out of the lists back in, its reports cleared. */
+export const unhide = mutation({
+  args: { id: v.id('maps') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const adminId = await requireAdmin(ctx);
+    const m = await ctx.db.get(id);
+    if (!m) throw new ConvexError('맵을 찾을 수 없습니다.');
+    for (const r of await ctx.db.query('mapReports').withIndex('by_map_user', (q) => q.eq('mapId', id)).take(1000)) await ctx.db.delete(r._id);
+    await ctx.db.patch(id, { hidden: false, reports: 0 });
+    const owner = await ctx.db.get(m.ownerId);
+    if (owner) await log(ctx, adminId, owner, 'unhide', 0, { note: m.title });
+    if (owner) await notify(ctx, owner._id, 'unhidden', () => `내 맵 「${m.title}」이(가) 확인을 마치고 다시 목록에 올라갔어요`);
     return null;
   },
 });
