@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.10', date: '2026-12-18', title: '1~3위도 이름 색 그대로',
+    notes: [
+      '순위표 1~3위 줄에서 상점에서 산 이름 색이 금 · 은 · 동 색에 덮이던 것을 고쳤어요',
+    ],
+  },
+  {
     version: '3.22.9', date: '2026-12-18', title: '달린 시간 크게 · 예전 완주도 체크',
     notes: [
       '결승선이 있는 맵을 달릴 때 지금까지 달린 시간(초)이 화면 위 가운데에 크게 보여요',

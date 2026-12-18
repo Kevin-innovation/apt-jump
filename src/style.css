@@ -1162,3 +1162,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 /* The run's clock on a map with a finish: large, at the top centre. */
 #run-time { font-size: 2.2em; line-height: 1; color: #fff6e0; text-align: center; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
 #run-time small { font-size: .45em; margin-left: .2em; }
+
+/* A name colour bought in the shop shows on a top-three line too, over the rank's gold, silver or bronze. */
+.rank.deco[data-top][style*='--deco-color'] .rank-nick { color: var(--deco-color); }
