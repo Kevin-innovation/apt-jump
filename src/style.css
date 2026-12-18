@@ -1181,3 +1181,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #map-hint-form label { font-size: 13px; color: #b9addd; }
 #map-hint-form textarea { box-sizing: border-box; width: 100%; resize: none; font: inherit; font-size: 15px; padding: 6px 8px; color: #fff6e0; background: #1a1236; border: 1px solid #5a4a90; }
 #map-hint-form button { min-height: 36px; font-weight: 700; color: #140c2e; background: #7dfff0; border: 2px solid #140c2e; }
+/* On every card: bright with a hint, grey and blinking without one, to nudge its maker to write it. */
+#maps #shared-list .card .card-hint.empty { animation: hint-blink 1.2s steps(2, jump-none) infinite; }
+@keyframes hint-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #maps #shared-list .card .card-hint.empty { animation: none; } }
