@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.7', date: '2026-12-18', title: '맵 카드 한눈에 · 난이도는 불꽃',
+    notes: [
+      '유저 맵 카드의 플레이(▶) · 완주(⚑) · 주간 · 보상(★)을 짧은 표시로 줄여 흐르지 않고 한눈에 보여요. 표시에 마우스를 올리면 뜻이 나와요',
+      '내 진행은 카드 오른쪽 위 뱃지로: 완주하면 ✓, 아니면 내 최고 %',
+      '완주 후 매기는 난이도는 이제 별 대신 불꽃(🔥 1~10)이에요. 고른 숫자까지 불꽃 색으로 채워져요. 별(★)은 보상으로만 써요',
+    ],
+  },
+  {
     version: '3.22.6', date: '2026-12-18', title: '별점 숫자 보이게',
     notes: [
       '완주 후 난이도 별점 버튼의 숫자가 배경에 묻혀 안 보이던 것을 고쳤어요',

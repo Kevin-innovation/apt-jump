@@ -102,20 +102,23 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   const row = document.createElement('div');
   row.className = 'map-stats';
   row.title = '3.7.1부터 센 값이에요';
-  const parts: [string, string, string?][] = [['starts', `플레이 ${num(started)}`], ['done', `완주 ${num(done)}`]];
-  if (m.weekStarts) parts.push(['week', `주간 ${num(m.weekStarts)}`]);
+  // Short marks, each explained on hover, so the whole row fits at a glance without scrolling.
+  const parts: [string, string, string][] = [
+    ['starts', `▶${num(started)}`, `플레이 ${num(started)}번`],
+    ['done', `⚑${num(done)}`, `완주 ${num(done)}번`],
+  ];
+  if (m.weekStarts) parts.push(['week', `주${num(m.weekStarts)}`, `이번 주 플레이 ${num(m.weekStarts)}번`]);
   // Stars: what a first clear pays, and so how hard the map is (the finishers' vote once three have voted).
-  parts.push(['stars', `보상 ★${m.stars ?? 1}`, `처음 완주하면 별 ${m.stars ?? 1}개를 받아요 (난이도 별점${(m.votes ?? 0) >= 3 ? ` · 완주자 ${m.votes}명 투표` : ' · 완주율로 정함'})`]);
+  parts.push(['stars', `★${m.stars ?? 1}`, `처음 완주하면 별 ${m.stars ?? 1}개를 받아요 (난이도 불꽃${(m.votes ?? 0) >= 3 ? ` · 완주자 ${m.votes}명 투표` : ' · 완주율로 정함'})`]);
   // Hidden coins: filled for each one the player holds.
-  if (m.secrets) parts.push(['secrets', Array.from({ length: m.secrets }, (_, i) => ((m.my?.coins ?? 0) >> i & 1 ? '◆' : '◇')).join('')]);
-  if (m.my && m.my.attempts) parts.push(['mine', m.my.best >= 100 ? '완주 ✓' : `내 ${m.my.best}%`]);
-  // The counts share one ticker: on a narrow card they scroll like a sign, so the card keeps its height.
-  const counts = ticker('');
-  counts.firstElementChild!.replaceChildren(...parts.map(([cls, text, tip]) => {
+  if (m.secrets) parts.push(['secrets', Array.from({ length: m.secrets }, (_, i) => ((m.my?.coins ?? 0) >> i & 1 ? '◆' : '◇')).join(''), '숨은 코인 (채워진 건 내가 모은 것)']);
+  const counts = document.createElement('span');
+  counts.className = 'counts';
+  counts.append(...parts.map(([cls, text, tip]) => {
     const s = document.createElement('span');
     s.className = cls;
     s.textContent = text;
-    if (tip) s.title = tip;
+    s.title = tip;
     return s;
   }));
   row.append(counts);
@@ -694,22 +697,22 @@ export class OnlineScreens {
     box.querySelectorAll('button').forEach((b) => b.remove());
     if (!id || !this.online || !this.signedIn) return;
     const label = box.firstElementChild as HTMLElement;
-    const mark = (n: number) => box.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === n)));
+    const mark = (n: number) => box.querySelectorAll('button').forEach((b, i) => { b.setAttribute('aria-pressed', String(i + 1 === n)); b.classList.toggle('lit', i + 1 < n); });
     for (let n = 1; n <= 10; n++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = String(n);
-      b.title = `별 ${n}개`;
+      b.title = `불꽃 ${n}개`;
       b.addEventListener('click', () => {
         mark(n);
         this.online!.rateMap(id, n).then(
-          (r) => { label.textContent = `별 ${n}개를 줬어요 · 평균 ★${r.stars.toFixed(1)} (${num(r.votes)}명)`; },
+          (r) => { label.textContent = `🔥${n}개를 줬어요 · 평균 🔥${r.stars.toFixed(1)} (${num(r.votes)}명)`; },
           (e) => { label.textContent = errorText(e); },
         );
       });
       box.append(b);
     }
-    label.textContent = '난이도 별점 (1 쉬움 ~ 10 극악)';
+    label.textContent = '난이도 🔥 (1 쉬움 ~ 10 극악)';
     mark(vote);
     box.hidden = false;
   }
@@ -1031,6 +1034,15 @@ export class OnlineScreens {
     const [tier, label] = difficulty(m.rateAttempts ?? 0, m.rateCompletions ?? 0);
     card.dataset.tier = tier;
     card.firstElementChild!.append(playStats(m, tier, label));
+    // My own progress: a badge on the card's top right corner, a check once cleared.
+    if (m.my && m.my.attempts) {
+      const mine = document.createElement('span');
+      const cleared = m.my.best >= 100;
+      mine.className = cleared ? 'mine-badge done' : 'mine-badge';
+      mine.textContent = cleared ? '✓' : `${m.my.best}%`;
+      mine.title = cleared ? '완주했어요' : `내 최고 ${m.my.best}%`;
+      card.append(mine);
+    }
     // 추천 (gold) and 명예 (purple), chosen by the admin.
     if (m.featured) {
       card.classList.add(m.featured >= 2 ? 'is-epic' : 'is-featured');
