@@ -885,7 +885,8 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 .r-stars:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; margin: 4px 0; }
 .r-stars > span { width: 100%; text-align: center; font-size: 13px; color: #ffd85a; }
 .r-stars button { width: auto; min-width: 30px; min-height: 30px; padding: 0 4px; font-size: 13px; background: #fff6e0; color: #1a1230; font-weight: 700; }
-.r-stars button[aria-pressed="true"] { background: #ffd85a; color: #1a1230; }
+.r-stars button[aria-pressed="true"] { background: #ff5a3c; color: #fff6e0; }
+.r-stars button.lit { background: #ffb37a; color: #1a1230; }
 .mt-social:not([hidden]), .r-like-row:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 2px 0 6px; }
 .mt-social button, .r-like-row button { min-height: 40px; padding: 0 1em; color: #f4f1f8; background: #2c2052; border: 2px solid #7a68b8; }
 .mt-social button:hover:not(:disabled), .r-like-row button:hover:not(:disabled) { background: #3a2c6a; border-color: #b8a8ff; }
@@ -1151,3 +1152,9 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 #title .title-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 #title .title-chips > * { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; box-sizing: border-box; }
 #title .title-chips > .version-chip, #title .title-chips > .week-reward { flex-basis: 100%; max-width: none; }
+
+/* Card counts: short marks that fit whole, no scrolling; my progress is a badge on the corner. */
+#maps #shared-list .card .map-stats > .counts { display: flex; flex: 1 1 auto; gap: 0 .7em; min-width: 0; overflow: hidden; }
+#maps #shared-list .card .map-stats > .counts > span { display: inline; overflow: visible; font-variant-numeric: tabular-nums; }
+#maps #shared-list .card .mine-badge { position: absolute; top: -6px; right: -6px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; font-size: 11px; line-height: 1; color: #140c2e; background: #ffd85a; border: 2px solid #140c2e; pointer-events: auto; cursor: help; }
+#maps #shared-list .card .mine-badge.done { width: 20px; padding: 0; font-size: 13px; font-weight: 700; background: #7dfff0; }
