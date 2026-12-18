@@ -66,9 +66,15 @@ export default defineSchema({
     featured: v.optional(v.number()), featuredAt: v.optional(v.number()),
     // 3.22.11: the maker's hint for players, one or two short lines (absent: none).
     hint: v.optional(v.string()),
+    // 3.25.0: hidden from the lists once reports pile up, until the admin looks (absent: shown).
+    hidden: v.optional(v.boolean()),
   }).index('by_owner', ['ownerId']).index('by_featured', ['featuredAt']).index('by_updated', ['updatedAt']).index('by_plays', ['plays']).index('by_rateAttempts', ['rateAttempts'])
     .index('by_reports', ['reports']).index('by_likes', ['likes']),
   // 3.19.0: the map of the day ('day:2026-12-17') and the week's challenge ('week:2026-W51'), and who has cleared each.
+  // 3.25.0: what the automatic curation gave: 추천 maps each week, the week's maker, the month's and the year's map and
+  // maker. `key` makes each one once (e.g. 'monthMap:2026-12'); the map is absent for a maker's award.
+  awards: defineTable({ key: v.string(), kind: v.string(), period: v.string(), userId: v.id('users'), mapId: v.optional(v.id('maps')), title: v.string(), coins: v.number(), at: v.number() })
+    .index('by_key', ['key']).index('by_kind_at', ['kind', 'at']).index('by_user', ['userId']),
   mapPicks: defineTable({ key: v.string(), mapId: v.id('maps') }).index('by_key', ['key']),
   pickClears: defineTable({ key: v.string(), userId: v.id('users') }).index('by_key_user', ['key', 'userId']),
   mapLikes: defineTable({ mapId: v.id('maps'), userId: v.id('users') }).index('by_map_user', ['mapId', 'userId']).index('by_user', ['userId']),
@@ -90,6 +96,8 @@ export default defineSchema({
   mapPlays: defineTable({
     mapId: v.id('maps'), userId: v.id('users'),
     attempts: v.optional(v.number()), best: v.optional(v.number()), coins: v.optional(v.number()), stars: v.optional(v.number()), vote: v.optional(v.number()),
+    // 3.25.0: when they last started a run of it (absent on rows from before): who plays a map lately, for the curation.
+    lastAt: v.optional(v.number()),
   }).index('by_map_user', ['mapId', 'userId']),
   // A report of a shared map, for the admin to look at.
   // reason: 'name' (an unfit name), 'impossible' (can't be finished) or 'other'; absent on reports from before reasons.
@@ -126,7 +134,7 @@ export default defineSchema({
   // What the admin did. Never a password, hash, token or session id.
   adminLog: defineTable({
     adminId: v.id('users'), targetId: v.id('users'), targetName: v.string(),
-    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume'), v.literal('removeMap'), v.literal('feature'), v.literal('pick')),
+    action: v.union(v.literal('resetPassword'), v.literal('suspend'), v.literal('unsuspend'), v.literal('revokeSessions'), v.literal('coins'), v.literal('revokeCostume'), v.literal('removeMap'), v.literal('feature'), v.literal('pick'), v.literal('unhide')),
     sessions: v.number(),
     // For coins: how many were given (+) or taken (-); for a costume taken back: which, and the coins refunded.
     amount: v.optional(v.number()), note: v.optional(v.string()),

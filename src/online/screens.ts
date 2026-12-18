@@ -8,8 +8,9 @@ import { cleanTitle, LIMITS, parseMap, shownTitle, type GameMap } from '../maps'
 import { mapCard, type MapActions } from '../mapscreen';
 import type { MapStore } from '../mapstore';
 import { timeText } from '../mapreplay';
+import { AWARD_COINS, AWARD_NAMES, type AwardKind } from '../curation';
 import { weekEnd, weekKey } from '../week';
-import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo, type MapMine, type MapPicks } from './types';
+import { errorText, type MapOrder, type MapTierName, type MapVersion, type ReportReason, type Online, type SharedMapInfo, type MapMine, type MapPicks, type Hall } from './types';
 import { mapTier, TIER_NAMES } from '../maptier';
 import { Pager } from '../pager';
 import { ProfileView, runnerPicture } from './profileview';
@@ -338,6 +339,7 @@ export class OnlineScreens {
     $('map-rename').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); this.closeName(); } });
     $('shared-order').addEventListener('click', () => { this.order = NEXT_ORDER[this.order]; void this.refreshMaps(); });
     $('map-find').addEventListener('submit', (e) => { e.preventDefault(); void this.refreshMaps(); });
+    $('hall-open').addEventListener('click', () => void this.openHall());
     $('map-find-tier').addEventListener('change', () => void this.refreshMaps());
     $('map-find-clear').addEventListener('click', () => {
       ($('map-find-text') as HTMLInputElement).value = '';
@@ -1095,6 +1097,59 @@ export class OnlineScreens {
       line.title = line.textContent ?? '';
       card.firstElementChild!.append(line);
     }
+  }
+
+  /** The hall of fame popup: the curation's awards by week, month and year, and how they are chosen. */
+  private async openHall(): Promise<void> {
+    const pop = $('hall') as HTMLDialogElement, list = $('hall-list');
+    const tabs = [...pop.querySelectorAll<HTMLButtonElement>('[data-hall]')];
+    let hall: Hall | null = null;
+    const won = (n: number) => n.toLocaleString('ko-KR');
+    const period = (kind: string, p: string) => kind.startsWith('year') ? `${p}년` : kind.startsWith('month') ? `${p.slice(0, 4)}.${p.slice(5)}` : `${p.slice(5).replace('-', '/')} 주`;
+    const show = (which: string) => {
+      for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.hall === which));
+      if (which === 'how') {
+        const how: [string, string][] = [
+          ['오늘의 맵', '매일 0시. 누군가 완주한 맵 중 요즘 많이 하고 하트를 많이 받은 맵. 월~목은 쉬움·보통, 금~일은 보통·어려움. 새 맵은 가산점, 최근 30일에 뽑힌 맵과 7일 안에 뽑힌 제작자는 쉬어요'],
+          ['주간 도전', '월요일 0시. 누군가 완주한 어려움·극악 맵 중 점수가 가장 높은 맵 (최근 8주에 뽑힌 맵 제외)'],
+          ['추천 맵', '월요일 0시에 두 개. 하나는 점수 1위, 하나는 아직 덜 알려졌지만 해 본 사람들이 사랑한 「숨은 명작」 (플레이어 5명 이상, 신고 없음)'],
+          ['참여 보정', '처음 뽑히는 제작자는 점수 ×1.3, 최근 4주 안에 뽑힌 제작자는 ×0.5. 한 사람이 같은 맵을 여러 번 해도 한 명으로 세고, 제작자 본인 플레이는 빼요'],
+          ['주간 제작자', `월요일 0시. 지난 7일 동안 내 맵을 플레이한 사람이 가장 많은 제작자 · ${won(AWARD_COINS.weekMaker)} 코인`],
+          ['이달의 상', `매월 1일. 추천 맵 중 그달 점수 1위는 명예 맵이 되고 ${won(AWARD_COINS.monthMap)} 코인, 그달 플레이어가 가장 많은 제작자도 ${won(AWARD_COINS.monthMaker)} 코인`],
+          ['올해의 상', `1월 1일. 이달의 맵 중 1위, 한 해 동안 상을 가장 많이 받은 제작자 · 각 ${won(AWARD_COINS.yearMap)} 코인`],
+          ['점수', '플레이한 사람 수, 하트 비율, 다시 도전한 정도, 최근 7일 플레이로 매겨요. 신고가 있으면 내려가요'],
+        ];
+        list.replaceChildren(...how.map(([k, v]) => { const li = document.createElement('li'); li.className = 'hall-how'; const b = document.createElement('b'); b.textContent = k; const s = document.createElement('span'); s.textContent = v; li.append(b, s); return li; }));
+        return;
+      }
+      const rows = hall ? hall[which as 'week' | 'month' | 'year'] : null;
+      if (!rows) { list.replaceChildren(Object.assign(document.createElement('li'), { className: 'hall-empty', textContent: '불러오는 중…' })); return; }
+      if (!rows.length) { list.replaceChildren(Object.assign(document.createElement('li'), { className: 'hall-empty', textContent: '아직 수상 기록이 없어요. 첫 선정을 기다려 주세요!' })); return; }
+      list.replaceChildren(...rows.map((r) => {
+        const li = document.createElement('li');
+        const kind = document.createElement('span'); kind.className = `hall-kind k-${r.kind}`; kind.textContent = AWARD_NAMES[r.kind as AwardKind] ?? r.kind;
+        const what = document.createElement('span'); what.className = 'hall-what';
+        what.append(ticker(r.mapId ? r.title : r.maker));
+        const by = document.createElement('small'); by.textContent = r.mapId ? r.maker : r.coins ? `${won(r.coins)} 코인` : '';
+        what.append(by);
+        const when = document.createElement('small'); when.className = 'hall-when'; when.textContent = period(r.kind, r.period);
+        li.append(kind, what, when);
+        return li;
+      }));
+    };
+    if (!pop.dataset.ready) {
+      pop.dataset.ready = '1';
+      $('hall-close').addEventListener('click', () => pop.close());
+      pop.addEventListener('click', (ev) => { if (ev.target === pop) pop.close(); });
+      pop.addEventListener('keydown', (ev) => ev.stopPropagation());
+    }
+    for (const t of tabs) t.onclick = () => show(t.dataset.hall!);
+    show('week');
+    pop.showModal();
+    if (!this.online) return;
+    try { hall = await this.online.hall(); } catch (e) { this.tell(errorText(e)); hall = { week: [], month: [], year: [] }; }
+    const open = tabs.find((t) => t.getAttribute('aria-selected') === 'true')?.dataset.hall ?? 'week';
+    show(open);
   }
 
   /** A card's hint button: opens the maker's hint; on one's own map, a box to write or change it. */

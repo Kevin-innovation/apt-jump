@@ -63,7 +63,7 @@ function dayChart<D extends { day: string }>(days: readonly D[], value: (d: D) =
   });
   return svg;
 }
-const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수', removeMap: '맵 내리기', feature: '맵 추천', pick: '도전 맵 지정' };
+const ACTIONS: Record<string, string> = { resetPassword: '비밀번호 재설정', suspend: '정지', unsuspend: '정지 해제', revokeSessions: '모든 기기 로그아웃', coins: '코인 조정', revokeCostume: '코스튬 회수', removeMap: '맵 내리기', feature: '맵 추천', pick: '도전 맵 지정', unhide: '숨긴 맵 복구' };
 const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 
 /**
@@ -213,6 +213,7 @@ export class AdminScreen {
       const state = el('td', 'state');
       if (m.featured) state.append(el('span', 'tag good', m.featured >= 2 ? '명예' : '추천'));
       if (m.pick) state.append(el('span', 'tag pick', m.pick === 'day' ? '오늘' : '주간'));
+      if (m.hidden) state.append(el('span', 'tag st-rejected', '숨김'));
       if (m.hint) state.append(el('span', 'tag', '힌트'));
       const acts = el('td', 'acts');
       const act = (label: string, tip: string, run: () => Promise<void>, on = false) => {
@@ -349,7 +350,17 @@ export class AdminScreen {
           online.admin.removeMap(m.id).then(() => { this.say(`「${m.title}」을 내렸어요.`); return Promise.all([this.maps(), this.logs()]); }, (e) => { down.disabled = false; this.say(errorText(e)); });
         });
         const why = Object.entries(m.reasons).map(([k, n]) => `${REASONS[k] ?? k} ${n}`).join(', ');
-        li.append(el('span', '', `${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)}${why ? ` (${why})` : ''} · ♥ ${num(m.likes)}`), down);
+        // Hidden by its reports: back in the lists, its reports cleared, when nothing is wrong.
+        const back = el('button', 'small', '복구') as HTMLButtonElement;
+        back.type = 'button';
+        back.title = m.hidden ? '신고가 쌓여 자동으로 숨겨진 맵을 다시 목록에 올려요 (신고는 지워져요)' : '신고를 지워요';
+        back.addEventListener('click', () => {
+          back.disabled = true;
+          online.admin.unhide(m.id).then(() => { this.say(`「${m.title}」을 복구했어요.`); return Promise.all([this.maps(), this.logs()]); }, (e) => { back.disabled = false; this.say(errorText(e)); });
+        });
+        const acts = el('span', 'report-acts');
+        acts.append(back, down);
+        li.append(el('span', '', `${m.hidden ? '[숨김] ' : ''}${m.title} · ${m.author}`), el('small', '', `신고 ${num(m.reports)}${why ? ` (${why})` : ''} · ♥ ${num(m.likes)}`), acts);
         li.title = when(m.createdAt);
         return li;
       }));
@@ -427,7 +438,7 @@ export class AdminScreen {
         // Coins moved, or the costume taken back and what was refunded.
         const what = l.action === 'coins' && l.amount !== undefined ? ` ${l.amount > 0 ? '+' : ''}${num(l.amount)}`
           : l.action === 'revokeCostume' ? ` ${(shopItem(l.note ?? '')?.name ?? l.note)}${l.amount ? ` (환불 ${num(l.amount)})` : ''}`
-          : l.action === 'removeMap' ? ` 「${l.note ?? ''}」` : l.action === 'feature' ? ` ${['해제', '추천', '명예'][l.amount ?? 0] ?? ''} 「${l.note ?? ''}」` : l.action === 'pick' ? ` ${l.note ?? ''}` : '';
+          : l.action === 'removeMap' || l.action === 'unhide' ? ` 「${l.note ?? ''}」` : l.action === 'feature' ? ` ${['해제', '추천', '명예'][l.amount ?? 0] ?? ''} 「${l.note ?? ''}」` : l.action === 'pick' ? ` ${l.note ?? ''}` : '';
         const li = el('li', '');
         li.append(el('span', '', `${ACTIONS[l.action] ?? l.action}${what} · ${l.target}`), el('small', '', `${ago(l.at)}${l.sessions ? ` · 세션 ${l.sessions}개 종료` : ''}`));
         li.title = when(l.at);

@@ -137,6 +137,7 @@
       </div>
       <div class="map-acts">
         <button type="button" data-act="ranking-maps" data-tab="shared">유저맵 순위</button>
+        <button type="button" id="hall-open" data-tab="shared">명예의 전당</button>
         <button type="button" id="shared-order" hidden></button>
         <span id="share-left" class="share-left" data-tab="mine" hidden></span>
         <button type="button" data-act="import" data-tab="mine">파일 불러오기</button>
@@ -422,6 +423,18 @@
   <dialog id="profile" class="notice-pop profile-pop" aria-labelledby="profile-name">
     <header><div id="profile-head" class="profile-head"></div><button type="button" id="profile-close" aria-label="닫기">✕</button></header>
     <div id="profile-body" class="profile-body"></div>
+  </dialog>
+  <dialog id="hall" class="notice-pop" aria-labelledby="hall-head">
+    <header><h2 id="hall-head">명예의 전당</h2><button type="button" id="hall-close" aria-label="닫기">✕</button></header>
+    <div class="hall-body">
+      <div class="hall-tabs" role="tablist" aria-label="기간">
+        <button type="button" role="tab" data-hall="week" aria-selected="true">주간</button>
+        <button type="button" role="tab" data-hall="month" aria-selected="false">월간</button>
+        <button type="button" role="tab" data-hall="year" aria-selected="false">연간</button>
+        <button type="button" role="tab" data-hall="how" aria-selected="false">선정 방식</button>
+      </div>
+      <ol id="hall-list" class="hall-list"></ol>
+    </div>
   </dialog>
   <dialog id="map-hint" class="notice-pop" aria-labelledby="map-hint-head">
     <header><h2 id="map-hint-head">힌트</h2><button type="button" id="map-hint-close" aria-label="닫기">✕</button></header>
