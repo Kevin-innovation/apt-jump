@@ -6,6 +6,12 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.22.8', date: '2026-12-18', title: '주간 플레이 표시',
+    notes: [
+      '맵 카드의 「주」를 「주간▶」로 바꿔 이번 주 플레이 수임을 알기 쉽게 했어요',
+    ],
+  },
+  {
     version: '3.22.7', date: '2026-12-18', title: '맵 카드 한눈에 · 난이도는 불꽃',
     notes: [
       '유저 맵 카드의 플레이(▶) · 완주(⚑) · 주간 · 보상(★)을 짧은 표시로 줄여 흐르지 않고 한눈에 보여요. 표시에 마우스를 올리면 뜻이 나와요',
