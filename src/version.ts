@@ -6,6 +6,13 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.23.3', date: '2026-12-18', title: '유저 맵 빠르게 열기',
+    notes: [
+      '「유저 맵」은 첫 페이지만 먼저 불러와 바로 열려요. 「다음」을 누르면 그 페이지에 필요한 만큼만 불러오고, 페이지가 꽉 찬 다음에 넘어가요',
+      '카드의 완주율 앞에 ✓ 표시를 붙였어요 (마우스를 올리면 뜻이 나와요)',
+    ],
+  },
+  {
     version: '3.23.2', date: '2026-12-18', title: '유저 맵 한 번에 불러오기',
     notes: [
       '「유저 맵」을 누르면 언제나 「공유 맵」부터 보여요',

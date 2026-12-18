@@ -21,6 +21,8 @@ const num = (n: number) => n.toLocaleString('ko-KR');
 const MAPS_PER_PAGE = 10;
 /** The latest view reads this many newest maps before showing: the first page full and the next one ready. */
 const CARD_BATCH = 20;
+/** Maps the newest feed reads before showing its first page (enough to fill it; the next pages load as they are turned to). */
+const FEED_FIRST = 16;
 const emptyLatest = () => ({
   loaded: [] as SharedMapInfo[], featured: [] as SharedMapInfo[], best: new Set<string>(), hot: new Set<string>(),
   cursor: null as string | null, done: false,
@@ -133,7 +135,7 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   row.append(counts);
   const rateEl = document.createElement('span');
   rateEl.className = 'rate';
-  rateEl.title = `완주율 ${started ? `${rate}%` : '-'}`;
+  rateEl.title = `완주율 ${started ? `${rate}%` : '-'} (시작한 판 중 결승선까지 간 비율)`;
   const meter = document.createElement('span'), fill = document.createElement('i');
   meter.className = 'meter';
   fill.style.width = `${started ? Math.max(rate, 3) : 0}%`;
@@ -143,7 +145,8 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
   tag.textContent = label;
   const text = document.createElement('span');
   text.className = 'rate-text';
-  text.textContent = started ? `${rate}%` : '-';
+  // A check in front says what the per cent is: the share of runs that reached the finish.
+  text.textContent = started ? `✓${rate}%` : '✓-';
   rateEl.append(meter, text, tag);
   row.append(rateEl);
   return row;
@@ -807,8 +810,7 @@ export class OnlineScreens {
     if (this.order !== 'new') { this.sharedItems = []; await this.page(null, ticket); return; }
     this.latest = emptyLatest();
     try {
-      // Every map read before any is shown: all the pages come up at once, each full.
-      await this.fill(ticket, Infinity);
+      await this.fill(ticket, FEED_FIRST);
       if (ticket === this.mapTicket) this.showLatest(false);
     } catch (e) {
       if (ticket === this.mapTicket) this.sharedPages.set([note(errorText(e))]);
@@ -890,12 +892,6 @@ export class OnlineScreens {
     try {
       const r = await this.online!.listMaps(this.order, cursor);
       if (ticket !== this.mapTicket) return;
-      // Read on to the end before showing anything: all the pages come up at once, each full.
-      if (!r.isDone) {
-        this.sharedItems = [...this.sharedItems, ...r.page.map((m) => this.card(m))];
-        await this.page(r.continueCursor, ticket);
-        return;
-      }
       const items = [...this.sharedItems, ...r.page.map((m) => this.card(m))];
       // Each answer carries the leaders as they are now: cards already loaded follow it too.
       const best = new Set(r.bestIds ?? []), hot = new Set(r.hotIds ?? []);
@@ -904,13 +900,13 @@ export class OnlineScreens {
         if (id) markBadge(item, best.has(id) ? 'best' : hot.has(id) ? 'hot' : null);
       }
       this.sharedItems = items;
-      this.sharedPages.more = null;
+      this.sharedPages.more = r.isDone ? null : () => this.page(r.continueCursor, ticket);
       this.sharedPages.total = r.total ?? null;
       const empty = this.order === 'popular' ? '이번 주에 플레이된 맵이 아직 없어요.' : this.order === 'liked' ? '아직 좋아요를 받은 맵이 없어요.' : '아직 공유된 맵이 없습니다.';
-      this.sharedPages.set(items.length ? items : [note(empty)]);
+      this.sharedPages.set(items.length ? items : [note(empty)], cursor !== null);
     } catch (e) {
       if (ticket !== this.mapTicket) return;
-      this.sharedPages.set([note(errorText(e))]);
+      if (cursor === null) this.sharedPages.set([note(errorText(e))]); else this.tell(errorText(e));
     }
   }
 
