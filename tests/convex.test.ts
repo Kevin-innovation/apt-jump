@@ -310,6 +310,12 @@ describe('shared maps', () => {
     await expect(b.as.mutation(api.maps.shareStart, { json: serializeMap(changed), mapId: id, version: SIM_VERSION })).rejects.toThrow('내가 올린');
     await expect(b.as.mutation(api.maps.remove, { id })).rejects.toThrow('내가 올린');
     await expect(t.mutation(api.maps.remove, { id })).rejects.toThrow('로그인');
+    // The hint: the owner's alone, two lines at most, shown on the card; empty takes it away.
+    await expect(b.as.mutation(api.maps.setHint, { id, hint: '몰래' })).rejects.toThrow('내가 올린');
+    expect(await a.as.mutation(api.maps.setHint, { id, hint: ' 첫 줄 \n\n둘째 줄\n셋째 줄' })).toBe('첫 줄\n둘째 줄');
+    expect((await t.query(api.maps.list, { paginationOpts: page, order: 'new' })).page[0]!.hint).toBe('첫 줄\n둘째 줄');
+    expect(await a.as.mutation(api.maps.setHint, { id, hint: '  ' })).toBe('');
+    expect((await t.query(api.maps.list, { paginationOpts: page, order: 'new' })).page[0]!.hint).toBeUndefined();
     expect(await share(a.as, changed, id)).toBe(id);
     expect(JSON.parse((await t.query(api.maps.get, { id }))!).title).toBe('바꾼 이름');
     // Liked (once played) and reported by another player; the maker can do neither.

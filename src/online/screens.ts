@@ -1023,7 +1023,7 @@ export class OnlineScreens {
     // The name on one line, a ticker when long, with the card's labels in front of it.
     const line = card.firstElementChild!.firstElementChild as HTMLElement;
     line.className = 'map-title';
-    line.replaceChildren(ticker(name), this.heart(m));
+    line.replaceChildren(ticker(name), ...(m.hint || (m.mine && this.signedIn) ? [this.hintButton(m)] : []), this.heart(m));
     // Each name on a chip of its own: the maker's and, in gold, first place's.
     const people = card.querySelector('small')!;
     people.className = 'map-people';
@@ -1083,6 +1083,43 @@ export class OnlineScreens {
       line.title = line.textContent ?? '';
       card.firstElementChild!.append(line);
     }
+  }
+
+  /** A card's hint button: opens the maker's hint; on one's own map, a box to write or change it. */
+  private hintButton(m: SharedMapInfo): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = m.hint ? 'card-hint' : 'card-hint empty';
+    b.textContent = '힌트';
+    b.title = m.hint ? '제작자의 힌트 보기' : '힌트 쓰기';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = $('map-hint') as HTMLDialogElement, text = $('map-hint-text'), form = $('map-hint-form') as HTMLFormElement;
+      const input = $('map-hint-input') as HTMLTextAreaElement;
+      $('map-hint-head').textContent = `${m.title} · 힌트`;
+      text.textContent = m.hint || '아직 힌트가 없어요.';
+      form.hidden = !m.mine;
+      input.value = m.hint ?? '';
+      form.onsubmit = (ev) => {
+        ev.preventDefault();
+        if (!this.online) return;
+        this.online.setMapHint(m.id, input.value).then((hint) => {
+          m.hint = hint || undefined;
+          b.className = hint ? 'card-hint' : 'card-hint empty';
+          text.textContent = hint || '아직 힌트가 없어요.';
+          input.value = hint;
+          this.tell(hint ? '힌트를 저장했어요.' : '힌트를 지웠어요.');
+        }, (err) => this.tell(errorText(err)));
+      };
+      if (!pop.dataset.ready) {
+        pop.dataset.ready = '1';
+        $('map-hint-close').addEventListener('click', () => pop.close());
+        pop.addEventListener('click', (ev) => { if (ev.target === pop) pop.close(); });
+        pop.addEventListener('keydown', (ev) => ev.stopPropagation());
+      }
+      pop.showModal();
+    });
+    return b;
   }
 
   /** A card's heart and its count: pressed to like it, for a signed-in player and someone else's map. */

@@ -1165,3 +1165,19 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 
 /* A name colour bought in the shop shows on a top-three line too, over the rank's gold, silver or bronze. */
 .rank.deco[data-top][style*='--deco-color'] .rank-nick { color: var(--deco-color); }
+
+/* A card's hint button, left of the heart; dimmer on one's own map with no hint yet. */
+#maps #shared-list .card .card-hint {
+  flex: none; height: 1.35em; min-height: 0; padding: 0 .45em; font-size: .72em; line-height: 1; white-space: nowrap;
+  color: #7dfff0; background: #1a2c4a; border: 1px solid #4ac8c0;
+}
+#maps #shared-list .card .card-hint.empty { color: #8f84b8; background: #2c2052; border-color: #5a4a90; }
+#maps #shared-list .card .card-hint:focus-visible { outline: 2px solid #7dfff0; outline-offset: 1px; }
+/* The hint popup: the hint in large type, and for the maker a two-line box to change it. */
+#map-hint .map-hint-body { display: grid; gap: 12px; padding: 4px 2px; }
+#map-hint-text { margin: 0; font-size: 18px; line-height: 1.5; white-space: pre-line; color: #fff6e0; }
+#map-hint-form { gap: 6px; }
+#map-hint-form:not([hidden]) { display: grid; }
+#map-hint-form label { font-size: 13px; color: #b9addd; }
+#map-hint-form textarea { box-sizing: border-box; width: 100%; resize: none; font: inherit; font-size: 15px; padding: 6px 8px; color: #fff6e0; background: #1a1236; border: 1px solid #5a4a90; }
+#map-hint-form button { min-height: 36px; font-weight: 700; color: #140c2e; background: #7dfff0; border: 2px solid #140c2e; }
