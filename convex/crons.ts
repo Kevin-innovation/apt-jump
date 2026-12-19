@@ -10,4 +10,6 @@ crons.daily('prune notifications', { hourUTC: 19, minuteUTC: 30 }, internal.noti
 crons.daily('pick maps', { hourUTC: 15, minuteUTC: 0 }, internal.picks.pickNow, {});
 // Every day at 00:10 in Korea: the automatic curation (Monday the week's 추천 and maker, the 1st the month's, January 1st the year's).
 crons.daily('curate maps', { hourUTC: 15, minuteUTC: 10 }, internal.curation.run, {});
+// Every day at 04:40 in Korea: run tickets over two days old go.
+crons.daily('prune runs', { hourUTC: 19, minuteUTC: 40 }, internal.maptimes.pruneRuns, {});
 export default crons;

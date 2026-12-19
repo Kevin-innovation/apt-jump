@@ -6,6 +6,15 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.25.3',
+    date: '2026-12-19',
+    title: '서버 정리 · 다시 도전 가볍게',
+    notes: [
+      '유저 맵에서 넘어져 다시 도전할 때 맵 내용을 서버에서 다시 받지 않아요. 바뀐 맵만 새로 받아요.',
+      '이틀 넘은 도전 기록표(시작 확인용)는 매일 새벽에 자동으로 정리돼요. 순위·완주 기록은 그대로예요.',
+    ],
+  },
+  {
     version: '3.25.2',
     date: '2026-12-19',
     title: '연습 버튼 이름',

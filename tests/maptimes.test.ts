@@ -67,7 +67,9 @@ describe('map progress, hidden coins and stars', () => {
     const two = await start();
     vi.setSystemTime(Date.now() + go.ms + 1000);
     expect(await b.as.action(api.maptimes.finish, { runId: two.runId, replay: go.text })).toMatchObject({ best: true, stars: 1, found: 1, paid: 100 });
-    const three = await start();
+    // A retry that names the content it holds isn't sent it again, and still counts and finishes.
+    const three = await b.as.mutation(api.maptimes.start, { mapId, version: SIM_VERSION, have: two.bodyId });
+    expect(three.json).toBeNull();
     vi.setSystemTime(Date.now() + go.ms + 1000);
     expect(await b.as.action(api.maptimes.finish, { runId: three.runId, replay: go.text })).toMatchObject({ stars: 0, found: 0, paid: 0 });
     expect(await t.run((ctx) => ctx.db.get(b.id))).toMatchObject({ stars: 1, secretCoins: 1, coins: 100 });
