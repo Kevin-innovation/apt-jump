@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { parseMap, serializeMap } from '../maps';
 import { SIM_VERSION } from '../replay';
 import { cleanUsername } from '../username';
 import { errorText, Refusal, type Account, type Online } from './types';
@@ -20,6 +21,8 @@ export function connect(url: string): Online {
     pending++;
     try { return await send(); } finally { pending--; }
   };
+  /** Each shared map's content as last played, so a retry needn't download it again. */
+  const bodies = new Map<string, { bodyId: Id<'mapBodies'>; json: string }>();
   let account: Account = { status: 'loading', nickname: null };
   const watchers: (() => void)[] = [];
   type ReleaseInfo = { id: string; builtAt: number };
@@ -148,7 +151,18 @@ export function connect(url: string): Online {
     getMap: (id) => client.query(api.maps.get, { id: id as Id<'maps'> }),
     newestMap: () => client.query(api.maps.newest, {}),
     mapLeaders: (by) => client.query(api.maps.leaders, by ? { by } : {}),
-    mapStart: (id) => write(() => client.mutation(api.maptimes.start, { mapId: id as Id<'maps'>, version: SIM_VERSION })),
+    mapStart: async (id) => {
+      // The content is kept by map: a retry sends which content it holds, and only a changed one comes again.
+      const kept = bodies.get(id);
+      const r = await write(() => client.mutation(api.maptimes.start, { mapId: id as Id<'maps'>, version: SIM_VERSION, ...(kept ? { have: kept.bodyId } : {}) }));
+      if (r.json !== null) {
+        if (r.bodyId) bodies.set(id, { bodyId: r.bodyId, json: r.json });
+        return { runId: r.runId, json: r.json };
+      }
+      const map = kept && parseMap(kept.json).map;
+      if (!map) { bodies.delete(id); throw new Error('맵을 다시 열어 주세요.'); }
+      return { runId: r.runId, json: serializeMap({ ...map, title: r.title ?? map.title }) };
+    },
     countMapStart: async (id) => { await client.mutation(api.maptimes.countStart, { mapId: id as Id<'maps'> }); },
     mapFinish: (runId, replay) => write(() => client.action(api.maptimes.finish, { runId: runId as Id<'mapRuns'>, replay })),
     mapProgress: (runId, pct) => write(() => client.mutation(api.maptimes.progress, { runId: runId as Id<'mapRuns'>, pct })),

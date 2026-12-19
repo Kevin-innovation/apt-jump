@@ -71,15 +71,18 @@ export const countStart = mutation({
 
 /** Issues a run of a published map, fixed to the content it has now, which is returned to be played. */
 export const start = mutation({
-  args: { mapId: v.id('maps'), version: v.number() },
-  returns: v.object({ runId: v.id('mapRuns'), json: v.string() }),
-  handler: async (ctx, { mapId, version }) => {
+  // `have`: the content the page already holds. When it is still the map's, the content isn't read or sent again
+  // (a retry after a fall costs the map's small row, not its whole body).
+  args: { mapId: v.id('maps'), version: v.number(), have: v.optional(v.id('mapBodies')) },
+  returns: v.object({ runId: v.id('mapRuns'), json: v.union(v.string(), v.null()), bodyId: v.optional(v.id('mapBodies')), title: v.optional(v.string()) }),
+  handler: async (ctx, { mapId, version, have }) => {
     const userId = await requirePlayer(ctx);
     if (version !== SIM_VERSION) throw new ConvexError('게임이 업데이트되었습니다. 새로고침해 주세요.');
     const map = await ctx.db.get(mapId);
-    const body = map && (await ctx.db.get(map.bodyId));
+    const cached = !!map && have === map.bodyId;
+    const body = map && !cached ? await ctx.db.get(map.bodyId) : null;
     const parsed = body && parseMap(body.json).map;
-    if (!map || !parsed) throw new ConvexError('맵을 찾을 수 없습니다.');
+    if (!map || (!cached && !parsed)) throw new ConvexError('맵을 찾을 수 없습니다.');
     const now = Date.now();
     // No cap on tries: retrying a hard stretch over and over is fine. Each start closes the ones before it.
     const recent = await ctx.db.query('mapRuns').withIndex('by_user_started', (q) => q.eq('userId', userId)).order('desc').take(5);
@@ -94,7 +97,7 @@ export const start = mutation({
     if (map.ownerId !== userId) await countWeek(ctx, mapId);
     await notePlay(ctx, mapId, userId);
     await touch(ctx, userId, true);
-    return { runId, json: serializeMap({ ...parsed, title: map.title }) };
+    return { runId, json: parsed ? serializeMap({ ...parsed, title: map.title }) : null, bodyId: map.bodyId, title: map.title };
   },
 });
 
@@ -282,3 +285,24 @@ export const versions = query({
     return out.sort((a, b) => b.sharedAt - a.sharedAt);
   },
 });
+
+/**
+ * Every day: run tickets over two days old go. A ticket only matters for its two hours; each start already clears a few
+ * of the player's own, and this takes those of players who have stopped. The newest of each player's city runs stays
+ * (the admin page reads a player's last play from it).
+ */
+export const pruneRuns = internalMutation({
+  args: {},
+  returns: v.object({ mapRuns: v.number(), runs: v.number() }),
+  handler: async (ctx) => {
+    const cutoff = Date.now() - 2 * 24 * 3_600_000;
+    let mapRuns = 0, runs = 0;
+    for (const r of await ctx.db.query('mapRuns').withIndex('by_creation_time', (q) => q.lt('_creationTime', cutoff)).take(PRUNE_BATCH)) { await ctx.db.delete(r._id); mapRuns++; }
+    for (const r of await ctx.db.query('runs').withIndex('by_creation_time', (q) => q.lt('_creationTime', cutoff)).take(PRUNE_BATCH)) {
+      const newer = await ctx.db.query('runs').withIndex('by_user_started', (q) => q.eq('userId', r.userId).gt('startedAt', r.startedAt)).first();
+      if (newer) { await ctx.db.delete(r._id); runs++; }
+    }
+    return { mapRuns, runs };
+  },
+});
+const PRUNE_BATCH = 1000;
