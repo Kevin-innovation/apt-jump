@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.25.1',
+    date: '2026-12-19',
+    title: '유저 맵 빈칸 없애기',
+    notes: [
+      '인기 맵·추천 맵처럼 맵 수가 홀수인 칸은 이번 주 가장 많이 플레이된 최신 맵을 하나 당겨 와서 빈칸 없이 채워요.',
+    ],
+  },
+  {
     version: '3.25.0', date: '2026-12-18', title: '자동 선정 · 명예의 전당',
     notes: [
       '오늘의 맵 · 주간 도전 · 추천 맵이 플레이한 사람 수 · 하트 · 재도전 · 최근 플레이로 매긴 점수로 자동으로 뽑혀요',

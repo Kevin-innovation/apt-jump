@@ -875,10 +875,21 @@ export class OnlineScreens {
     const shown = new Set([s.picks?.day?.mapId, s.picks?.week?.mapId]);
     const chosen = [...s.chosen].filter((id) => !shown.has(id)).map((id) => byId.get(id)).filter((m): m is SharedMapInfo => !!m);
     for (const m of chosen) shown.add(m.id);
-    const top = s.featured.filter((m) => !shown.has(m.id) && (s.best.has(m.id) || s.hot.has(m.id))).sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0)).map(card);
-    const feed = this.feed().map(card);
-    const items = [...(picks.length ? [heading('오늘의 도전'), ...picks] : []), ...(chosen.length ? [heading('추천 맵'), ...chosen.map(card)] : []),
-      ...(top.length ? [heading('인기 맵'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
+    const top = s.featured.filter((m) => !shown.has(m.id) && (s.best.has(m.id) || s.hot.has(m.id))).sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0));
+    // No empty cell: a section with an odd count takes the most played of the newest maps from the feed. Only the
+    // first page's worth is drawn on, which never changes as more pages load, so later pages don't shift.
+    const rest = this.feed();
+    const fillOdd = <T>(list: T[], wrap: (m: SharedMapInfo) => T): T[] => {
+      const pool = rest.slice(0, MAPS_PER_PAGE);
+      if (list.length % 2 === 0 || !pool.length) return list;
+      const m = pool.reduce((a, b) => ((b.weekStarts ?? 0) > (a.weekStarts ?? 0) ? b : a));
+      rest.splice(rest.indexOf(m), 1);
+      return [...list, wrap(m)];
+    };
+    const picksFull = fillOdd(picks, card), chosenFull = fillOdd(chosen, (m) => m), topFull = fillOdd(top, (m) => m);
+    const feed = rest.map(card);
+    const items = [...(picksFull.length ? [heading('오늘의 도전'), ...picksFull] : []), ...(chosenFull.length ? [heading('추천 맵'), ...chosenFull.map(card)] : []),
+      ...(topFull.length ? [heading('인기 맵'), ...topFull.map(card)] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
     this.sharedItems = items;
     this.sharedPages.more = s.done ? null : async () => {
       try {
