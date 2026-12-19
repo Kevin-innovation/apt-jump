@@ -421,7 +421,8 @@ function pause(): void {
   // A map's run can go into practice from here, and practice back to the real run.
   const practice = document.getElementById('pause-practice')!;
   practice.hidden = mode.kind !== 'map' || !!mode.share;
-  practice.textContent = practicing() ? '본 도전으로' : '연습 모드';
+  practice.textContent = practicing() ? '기록 도전' : '연습 모드';
+  practice.title = practicing() ? '연습을 끝내고 기록이 남는 도전으로 돌아가요' : '넘어지면 마지막 착지 자리에서 다시 달려요 · 기록은 남지 않아요';
   ui.show('pause');
 }
 
@@ -832,7 +833,8 @@ function frame(now: number): void {
         // A map's run offers practice; practice offers the real run back.
         const practice = document.getElementById('r-practice')!;
         practice.hidden = mode.kind !== 'map' || !!mode.share;
-        practice.textContent = practicing() ? '본 도전' : '연습 모드';
+        practice.textContent = practicing() ? '기록 도전' : '연습 모드';
+        practice.title = practicing() ? '연습을 끝내고 기록이 남는 도전으로 돌아가요' : '넘어지면 마지막 착지 자리에서 다시 달려요 · 기록은 남지 않아요';
         submitRun();
       }
       break;

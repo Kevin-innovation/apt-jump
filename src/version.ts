@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.25.2',
+    date: '2026-12-19',
+    title: '연습 버튼 이름',
+    notes: [
+      '연습 중에 보이던 「본 도전」 버튼을 「기록 도전」으로 바꿨어요. 누르면 연습을 끝내고 기록이 남는 도전으로 돌아가요.',
+    ],
+  },
+  {
     version: '3.25.1',
     date: '2026-12-19',
     title: '유저 맵 빈칸 없애기',
