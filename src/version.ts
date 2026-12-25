@@ -6,6 +6,15 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.25.4',
+    date: '2026-12-25',
+    title: '유저 맵 첫 화면 정리',
+    notes: [
+      '맨 위는 한 줄만: 오늘의 맵과 추천 맵 하나. 나머지는 모두 최신 맵으로 모았어요 (첫 페이지 최대 8개, 다음 페이지부터 10개).',
+      '주간 도전은 최신 맵 맨 앞에 「주간 도전」 태그로 보여요. HOT·BEST 맵도 최신 맵 안에서 배지로 보여요.',
+    ],
+  },
+  {
     version: '3.25.3',
     date: '2026-12-19',
     title: '서버 정리 · 다시 도전 가볍게',

@@ -819,10 +819,17 @@ export class OnlineScreens {
     }
   }
 
-  /** The feed: every map read that holds no badge, in the order read. */
+  /** The first row: the map of the day and the newest 추천 map, each when there is one. */
+  private firstRow(): string[] {
+    const s = this.latest, day = s.picks?.day?.mapId;
+    const chosen = [...s.chosen].find((id) => id !== day && id !== s.picks?.week?.mapId);
+    return [day, chosen].filter((x): x is string => !!x);
+  }
+
+  /** The feed: every map read but the first row's and the week's challenge (which leads it), in the order read. */
   private feed(): SharedMapInfo[] {
-    const s = this.latest, picked = new Set([s.picks?.day?.mapId, s.picks?.week?.mapId]);
-    return s.loaded.filter((m) => !s.best.has(m.id) && !s.hot.has(m.id) && !s.chosen.has(m.id) && !picked.has(m.id));
+    const s = this.latest, skip = new Set([...this.firstRow(), s.picks?.week?.mapId]);
+    return s.loaded.filter((m) => !skip.has(m.id));
   }
 
   /** Reads pages until the feed has `want` maps (or there are no more), then the badge holders' cards. */
@@ -844,7 +851,7 @@ export class OnlineScreens {
       s.done = r.isDone;
       this.sharedPages.total = r.total ?? null;
     }
-    const ids = [...new Set([s.picks?.day?.mapId, s.picks?.week?.mapId, ...s.chosen, ...s.best, ...s.hot].filter((x): x is string => !!x))], cards: SharedMapInfo[] = [];
+    const ids = [...new Set([...this.firstRow(), s.picks?.week?.mapId].filter((x): x is string => !!x))], cards: SharedMapInfo[] = [];
     for (let i = 0; i < ids.length; i += CARD_BATCH) {
       cards.push(...await online.mapCards(ids.slice(i, i + CARD_BATCH)));
       if (ticket !== this.mapTicket) return;
@@ -861,35 +868,29 @@ export class OnlineScreens {
       return el;
     };
     const byId = new Map(s.featured.map((m) => [m.id, m]));
-    // Today's challenge first: the map of the day and the week's, each tagged, then the admin's picks.
-    const picks = (['day', 'week'] as const).flatMap((k) => {
-      const p = s.picks?.[k], m = p && byId.get(p.mapId);
-      if (!m) return [];
-      const el = card(m), tag = document.createElement('span');
+    const tagged = (m: SharedMapInfo, k: 'day' | 'week') => {
+      const p = s.picks![k]!, el = card(m), tag = document.createElement('span');
       tag.className = 'pick-tag';
       tag.textContent = p.cleared ? `${PICK_TAGS[k]} ✓` : PICK_TAGS[k];
       tag.title = p.cleared ? '완주 보상을 받았어요' : `완주하면 코인 +${num(p.coins)}`;
       cardTags(el).prepend(tag);
-      return [el];
-    });
-    const shown = new Set([s.picks?.day?.mapId, s.picks?.week?.mapId]);
-    const chosen = [...s.chosen].filter((id) => !shown.has(id)).map((id) => byId.get(id)).filter((m): m is SharedMapInfo => !!m);
-    for (const m of chosen) shown.add(m.id);
-    const top = s.featured.filter((m) => !shown.has(m.id) && (s.best.has(m.id) || s.hot.has(m.id))).sort((a, b) => (b.weekStarts ?? 0) - (a.weekStarts ?? 0));
-    // No empty cell: a section with an odd count takes the most played of the newest maps from the feed. Only the
-    // first page's worth is drawn on, which never changes as more pages load, so later pages don't shift.
-    const rest = this.feed();
-    const fillOdd = <T>(list: T[], wrap: (m: SharedMapInfo) => T): T[] => {
-      const pool = rest.slice(0, MAPS_PER_PAGE);
-      if (list.length % 2 === 0 || !pool.length) return list;
-      const m = pool.reduce((a, b) => ((b.weekStarts ?? 0) > (a.weekStarts ?? 0) ? b : a));
-      rest.splice(rest.indexOf(m), 1);
-      return [...list, wrap(m)];
+      return el;
     };
-    const picksFull = fillOdd(picks, card), chosenFull = fillOdd(chosen, (m) => m), topFull = fillOdd(top, (m) => m);
-    const feed = rest.map(card);
-    const items = [...(picksFull.length ? [heading('오늘의 도전'), ...picksFull] : []), ...(chosenFull.length ? [heading('추천 맵'), ...chosenFull.map(card)] : []),
-      ...(topFull.length ? [heading('인기 맵'), ...topFull.map(card)] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
+    // One row on top: the map of the day and the newest 추천 map. Everything else, the week's challenge first, is the feed.
+    const rest = this.feed();
+    const first = this.firstRow().map((id) => byId.get(id)).filter((m): m is SharedMapInfo => !!m);
+    // No empty cell: a row of one takes the most played of the newest maps. Only the first page's worth is drawn on,
+    // which never changes as more pages load, so later pages don't shift.
+    const pool = rest.slice(0, MAPS_PER_PAGE);
+    if (first.length === 1 && pool.length) {
+      const m = pool.reduce((x, y) => ((y.weekStarts ?? 0) > (x.weekStarts ?? 0) ? y : x));
+      rest.splice(rest.indexOf(m), 1);
+      first.push(m);
+    }
+    const top = first.map((m) => (m.id === s.picks?.day?.mapId ? tagged(m, 'day') : card(m)));
+    const week = s.picks?.week && byId.get(s.picks.week.mapId);
+    const feed = [...(week ? [tagged(week, 'week')] : []), ...rest.map(card)];
+    const items = [...(top.length ? [heading('오늘의 도전 · 추천'), ...top] : []), ...(feed.length ? [heading('최신 맵'), ...feed] : [])];
     this.sharedItems = items;
     this.sharedPages.more = s.done ? null : async () => {
       try {
