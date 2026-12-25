@@ -6,6 +6,14 @@ export interface PatchNote { version: string; date: string; title: string; notes
 
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    version: '3.25.5',
+    date: '2026-12-25',
+    title: '맵 카드 태그를 테두리 위로',
+    notes: [
+      '주간 도전 · 추천 · HOT · BEST 같은 태그가 카드 왼쪽 위 테두리에 걸쳐 붙어요. 맵 이름은 한 줄을 다 써서 길어도 잘 보여요.',
+    ],
+  },
+  {
     version: '3.25.4',
     date: '2026-12-25',
     title: '유저 맵 첫 화면 정리',

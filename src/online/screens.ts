@@ -155,13 +155,12 @@ function playStats(m: SharedMapInfo, tier: string, label: string): HTMLElement {
 
 /** The row of labels on a card's top left corner; the card's lines move down to make room for it. */
 function cardTags(card: HTMLElement): HTMLElement {
-  // A shared card has them inline at the start of its name's line, so a label never makes a card taller.
-  const line = card.querySelector<HTMLElement>('.map-title');
-  let row = (line ?? card).querySelector<HTMLElement>(':scope > .card-tags');
+  // On the card's top-left edge, over its border: a label never takes room from the name or makes a card taller.
+  let row = card.querySelector<HTMLElement>(':scope > .card-tags');
   if (!row) {
     row = document.createElement('span');
     row.className = 'card-tags';
-    (line ?? card).prepend(row);
+    card.prepend(row);
   }
   return row;
 }

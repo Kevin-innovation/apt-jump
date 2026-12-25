@@ -902,7 +902,7 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
  * right splitting the card's height in two. Text too long for its box never wraps: it moves like an LED sign
  * (.ticker). A stripe down the left in the colour of how hard the map has turned out.
  */
-#maps #shared-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-content: start; width: min(960px, 100%); }
+#maps #shared-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; align-content: start; width: min(960px, 100%); }
 #shared-list > .feed-head, #shared-list > .more, #shared-list > p { grid-column: 1 / -1; }
 #shared-list > .feed-head { margin: 0 0 -3px; font-size: .85em; font-weight: normal; text-align: left; color: #ffd85a; }
 #maps #shared-list .card {
@@ -911,7 +911,6 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 }
 /* One's own map has rename and take down too: two columns of buttons. */
 #maps #shared-list .card:has(> button:nth-of-type(3)) { grid-template-columns: minmax(0, 1fr) repeat(2, 4.4em); }
-#maps #shared-list .card:is(.is-new, .is-best, .is-hot) { padding-top: 6px; }
 #maps #shared-list .card[data-tier='easy'] { --tier: #6ee07a; }
 #maps #shared-list .card[data-tier='mid'] { --tier: #ffd85a; }
 #maps #shared-list .card[data-tier='hard'] { --tier: #ff9a4a; }
@@ -930,8 +929,9 @@ nav.pager button:disabled { opacity: .35; cursor: default; }
 /* Line 1: labels, the name, the heart. */
 #maps #shared-list .map-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .95em; line-height: 1.45em; white-space: nowrap; color: #fff6e0; }
 #maps #shared-list .map-title > .ticker { flex: 1 1 auto; min-width: 0; }
-#maps #shared-list .map-title > .card-tags { position: static; flex: none; display: flex; gap: 3px; }
-#maps #shared-list .map-title > .card-tags > * { position: static; font-size: 10px; line-height: 15px; box-shadow: none; }
+/* Labels sit on the card's top edge, from the left, like the progress mark on the right: the name keeps its whole line. */
+#maps #shared-list .card > .card-tags { position: absolute; top: 0; left: 8px; z-index: 2; display: flex; gap: 3px; transform: translateY(-72%); }
+#maps #shared-list .card > .card-tags > * { position: static; padding: 0 .45em; font-size: .58em; line-height: 1.25; border: 2px solid #140c2e; box-shadow: none; white-space: nowrap; }
 #maps #shared-list .card .card-like {
   flex: none; height: 1.35em; min-height: 0; padding: 0 .45em; font-size: .72em; line-height: 1; white-space: nowrap;
   color: #ffb3c8; background: #2c2052; border: 1px solid #e0708f; font-variant-numeric: tabular-nums;
